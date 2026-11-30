@@ -1,7 +1,174 @@
 # Secu-Echo
 
-GitHub Action open source qui contrôle la sécurité d'un dépôt à chaque push et pull request : secrets (y compris dans l'historique git), dépendances vulnérables, code dangereux (SAST) et workflows GitHub Actions risqués.
+**Secu-Echo** est une GitHub Action open source qui contrôle la sécurité d'un dépôt à chaque push et à chaque pull request. Elle vérifie :
 
-> 🚧 En cours de développement (MVP). Documentation complète à venir.
+- 🔑 **les secrets** (clés API, jetons, mots de passe, clés privées, fichiers `.env`), dans le code actuel **et dans tout l'historique git** ;
+- 📦 **les dépendances** npm et Maven qui ont des failles connues (base publique [OSV.dev](https://osv.dev)) ;
+- 🧪 **le code** TypeScript/JavaScript (Angular, Node) et Java (Spring Boot) : XSS, injections, TLS désactivé, hachage faible… ;
+- ⚙️ **les workflows GitHub Actions** : permissions trop larges, actions non épinglées par SHA.
 
-Licence MIT.
+Le dépôt reçoit une **note de A à F**. Le check **échoue en cas de problème critique**, ce qui bloque la fusion d'une PR si la branche est protégée. Des **issues** sont ouvertes pour chaque nouveau problème.
+
+> 🔒 **Secu-Echo n'affiche jamais la valeur d'un secret.** Seuls le type, le fichier, la ligne et le commit apparaissent. Pour un problème sensible, l'issue publique ne contient aucun détail : elle renvoie seulement au rapport.
+
+---
+
+## Installation (3 étapes, moins de 5 minutes)
+
+1. Créez le fichier `.github/workflows/secu-echo.yml` dans votre dépôt :
+
+   ```yaml
+   name: Secu-Echo
+
+   on:
+     push:
+     pull_request:
+
+   permissions:
+     contents: read
+     issues: write
+
+   jobs:
+     secu-echo:
+       runs-on: ubuntu-latest
+       steps:
+         - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+           with:
+             fetch-depth: 0 # nécessaire pour analyser l'historique git
+         - uses: Prim-Spowa/Secu-Echo@<SHA-du-commit> # main
+   ```
+
+   Remplacez `<SHA-du-commit>` par le SHA complet (40 caractères) du commit de Secu-Echo à utiliser. Un tag comme `@main` fonctionne aussi, mais Secu-Echo vous recommandera alors lui-même de l'épingler.
+
+2. Commitez et poussez : l'analyse démarre.
+
+3. *(Recommandé)* Dans **Settings → Branches**, protégez la branche principale et rendez le check **secu-echo** obligatoire. Une PR avec un problème critique ne pourra plus être fusionnée.
+
+### Équiper tous ses dépôts d'un coup
+
+L'outil en ligne de commande ouvre dans chaque dépôt une PR qui ajoute ce workflow, déjà épinglé par SHA :
+
+```bash
+export GH_TOKEN=<jeton avec les droits repo et workflow>   # ou : gh auth login
+npx github:Prim-Spowa/Secu-Echo setup --dry-run   # simulation : liste les dépôts à équiper
+npx github:Prim-Spowa/Secu-Echo setup             # ouvre les PR
+```
+
+Les dépôts archivés, les forks, les dépôts déjà équipés et ceux qui ont déjà une PR d'installation ouverte sont ignorés. Options disponibles : `--repo <nom>` (un seul dépôt), `--owner <compte>`, `--version <branche ou tag>`.
+
+---
+
+## Résultat d'une analyse
+
+- **Résumé de l'exécution** (onglet *Actions*) : note, nombre de problèmes par gravité, tableau détaillé avec une recommandation pour chacun.
+- **Artefact `secu-echo-report`** : `report.md` et `report.json`.
+- **Issues** (label `secu-echo`) : uniquement lors d'un push sur la branche par défaut, jamais sur une PR. Elles sont dédoublonnées d'une analyse à l'autre, avec 20 nouvelles issues au maximum par exécution.
+- **Sorties** de l'action : `grade` (A à F) et `findings-count`.
+
+### Note de sécurité
+
+| Note | Condition |
+|---|---|
+| **F** | au moins 1 problème critique |
+| **D** | au moins 3 problèmes élevés |
+| **C** | 1 ou 2 problèmes élevés |
+| **B** | au moins 1 problème moyen, aucun élevé |
+| **A** | uniquement des problèmes faibles, ou aucun problème |
+
+Sont **critiques**, notamment, un secret exposé et une dépendance avec une faille de score CVSS supérieur ou égal à 9.
+
+---
+
+## Configuration
+
+### Entrées de l'action
+
+| Entrée | Défaut | Rôle |
+|---|---|---|
+| `fail-on` | `critique` | Gravité minimale qui fait échouer le check : `critique`, `eleve`, `moyen` ou `faible` |
+| `create-issues` | `true` | Ouvrir des issues lors d'un push sur la branche par défaut |
+| `resolve-maven` | `true` | Lancer `mvn dependency:list` pour obtenir les vraies versions Maven (voir *Limites*) |
+| `config-path` | `.secu-echo.yml` | Fichier de configuration du dépôt |
+| `token` | `github.token` | Jeton utilisé pour les issues |
+
+### Fichier `.secu-echo.yml` (optionnel)
+
+```yaml
+# Chemins exclus de l'analyse (glob)
+exclude:
+  - "test/fixtures/**"
+  - "docs/**"
+
+# Problèmes ignorés : la justification est obligatoire
+ignore:
+  - rule: SE-SAST-JAVA-CSRF-DISABLED
+    path: "src/main/java/com/acme/api/**"
+    reason: "API sans état authentifiée par jeton JWT, pas de cookie de session"
+```
+
+Les problèmes ignorés restent listés, avec leur justification, dans une section dédiée du rapport. Une configuration invalide (par exemple un `ignore` sans `reason`) est signalée dans le rapport, et l'analyse continue avec la configuration par défaut. Les chemins `node_modules`, `dist`, `target`, `.git` et `*.min.js` sont toujours exclus.
+
+---
+
+## Règles de détection
+
+Les règles sont des fichiers YAML du dossier [`rules/`](rules/), un par règle, chacun avec ses cas de test positifs et négatifs. Ajouter une règle ne demande pas de modifier le moteur.
+
+| Famille | Règles |
+|---|---|
+| Secrets | AWS, GitHub, Google API, Stripe, Slack, clé privée, JWT, URL de base de données avec mot de passe, mot de passe Spring en clair, affectation générique de secret, fichier `.env` versionné |
+| SAST TypeScript/JavaScript | `bypassSecurityTrust*`, `innerHTML` / `document.write`, `eval` / `new Function`, commande système concaténée, TLS désactivé, MD5/SHA-1 |
+| SAST Java | injection SQL, commande système concaténée, CSRF désactivé, certificats acceptés sans vérification, MD5/SHA-1 / `NoOpPasswordEncoder` |
+| Workflows | `permissions: write-all`, permissions absentes, action non épinglée par SHA |
+| Dépendances | failles connues OSV.dev (npm : `package-lock.json` ; Maven : `pom.xml`) |
+
+Exemple de règle :
+
+```yaml
+id: SE-SECRET-AWS-ACCESS-KEY
+family: secret          # secret | sast | workflow
+severity: critique      # critique | eleve | moyen | faible
+title: Clé d'accès AWS exposée
+files: ['**/*']         # optionnel
+excludeFiles: []        # optionnel
+detector:
+  type: regex           # regex | filename | workflow-permissions | action-pinning
+  pattern: '\b(?<secret>(?:AKIA|ASIA)[A-Z0-9]{16})\b'
+  allow: ['EXAMPLE']    # faux positifs connus
+recommendation: Désactivez la clé dans la console AWS…
+tests:
+  positive: ['aws_access_key_id = "AKIA«»ZQ7XK2M4PL9WTR3B"']
+  negative: ['aws_access_key_id = "AKIAIOSFODNN7EXAMPLE"']
+```
+
+Le groupe nommé `secret` désigne la valeur à masquer. Le marqueur `«»` coupe les secrets factices des cas de test : sans lui, la *push protection* de GitHub bloquerait le push. Il est retiré au moment du test. **Coupez aussi les exemples négatifs** qui ressemblent à de vrais secrets.
+
+---
+
+## Limites connues
+
+- **SAST par motifs** : l'analyse se fait ligne par ligne, avec des expressions régulières. Elle repère des constructions dangereuses, mais ne suit pas le chemin d'une donnée dans le programme. Les règles SAST ne sont donc jamais « critiques », pour ne pas bloquer sur un faux positif.
+- **Maven** : `mvn dependency:list` exécute les plugins déclarés dans le `pom.xml` analysé, c'est-à-dire le même code que le build du projet. Sur une PR venant d'un fork, le jeton est en lecture seule. Mettez `resolve-maven: false` pour une simple lecture des `pom.xml` : les versions héritées du parent Spring Boot et les dépendances transitives ne sont alors pas vérifiées, ce que le rapport signale.
+- **npm sans `package-lock.json`** : les versions sont approximatives (borne basse des plages) et les dépendances transitives ne sont pas vérifiées. Le rapport le signale.
+- **Historique git** : il faut `fetch-depth: 0`. Le premier passage analyse tout l'historique ; les suivants, seulement les nouveaux commits, grâce au cache GitHub Actions. Si le cache est supprimé (après 7 jours sans utilisation), l'analyse complète repart.
+- **OSV.dev injoignable** : le contrôle des dépendances est marqué « partiel » et le reste de l'analyse continue.
+
+---
+
+## Développement
+
+```bash
+npm ci
+npm test            # tests unitaires et d'intégration (Vitest)
+npm run coverage    # couverture (seuil 80 %)
+npm run lint && npm run typecheck
+npm run build       # régénère dist/ — à commiter : une action JavaScript s'exécute depuis dist/
+```
+
+Structure : `src/analyze.ts` (cœur de l'analyse), `src/scanners/` (secrets, historique, dépendances, code), `src/rules/` (moteur de règles), `src/report/` (note et rapport), `src/github/` (issues, cache de l'historique), `src/cli/` (installation), `rules/` (règles YAML).
+
+La CI de ce dépôt lance les tests, vérifie que `dist/` est à jour, puis **Secu-Echo s'analyse lui-même**.
+
+## Licence
+
+[MIT](LICENSE) — © 2026 Ali Guicheri (Prim-Spowa)

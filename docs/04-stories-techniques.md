@@ -1,7 +1,7 @@
 # 04 — Stack et stories techniques : Secu-Echo (MVP)
 
 > Sources : `docs/02-cahier-des-charges.md` et `docs/03-user-stories.md` (MVP validé le 30/11/2026).
-> Statut : **à valider avant toute ligne de code**.
+> Statut : **validé le 30/11/2026** (livraison directe sur `main`). Écarts constatés pendant le développement : voir la section 6.
 
 ---
 
@@ -266,3 +266,13 @@ Ordre de développement : **une tranche verticale d'abord** (secrets → rapport
 2. **Issues uniquement sur un push vers la branche par défaut**, jamais sur une PR (TS-11).
 3. **Dépôt bac à sable pour la démo :** je n'ai accès qu'à Secu-Echo. Il faut que tu crées un dépôt vide (par exemple `Prim-Spowa/secu-echo-sandbox`), ou que la démo se limite aux tests automatisés.
 4. **Façon de livrer le code dans Secu-Echo :** sur une branche `dev` avec une PR vers `main` à la fin du MVP, ou directement sur `main`.
+
+## 6. Écarts pendant le développement (30/11/2026)
+
+- **Chargement des règles** : elles sont lues au moment de l'exécution depuis `rules/`, et non sérialisées dans le bundle. GitHub télécharge le dépôt complet de l'action, donc le dossier est toujours présent. Le build est plus simple et `dist/` n'a pas à être régénéré pour une règle.
+- **Format des règles** : le champ `languages` a été retiré, car les motifs `files` et `excludeFiles` suffisent. Deux éléments ont été ajoutés : un détecteur `filename` (pour `.env`) et l'option `allowLine`.
+- **Dépendances** : les problèmes de dépendances viennent des données OSV, pas de règles YAML. Ils utilisent les identifiants `SE-DEP-NPM-VULNERABLE` et `SE-DEP-MAVEN-VULNERABLE`.
+- **Gravité des règles SAST** : aucune règle SAST n'est critique, pour ne pas bloquer sur un faux positif d'une analyse par motifs.
+- **Nouvelle entrée `resolve-maven`** (par défaut `true`) : permet de ne pas exécuter Maven sur un dépôt.
+- **Limite de 20 nouvelles issues par exécution**, pour ne pas inonder un dépôt au premier passage.
+- **Le marqueur `«»` s'applique aussi aux exemples négatifs** : la push protection de GitHub a bloqué une clé de test Stripe.

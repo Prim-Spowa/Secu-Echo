@@ -1,6 +1,6 @@
 # Secu-Echo
 
-**Étape en cours :** 4 — Stack et stories techniques (`docs/04-stories-techniques.md` rédigé, en attente de validation avant code)
+**Étape en cours :** 5 — Développement terminé, démonstration du MVP en attente de validation
 
 ## Synthèse de départ (étape 0)
 
@@ -31,6 +31,7 @@
   - forks et dépôts archivés ignorés ;
   - veille le mardi à 14 h ;
   - pas d'échéance imposée.
+- Stack validée : action JavaScript TypeScript (node24), Vitest, esbuild ; barème A–F ; issues seulement sur push vers la branche par défaut ; livraison directe sur `main`.
 - MVP validé le 30/11/2026 : 17 stories (US-01 à 08, 11 à 14, 17 à 19, 21, 27, US-03) ; lot 2 : US-09, 10, 15, 20, 22, 23, 25, 26.
 
 ## Hypothèses (à valider)
@@ -40,5 +41,26 @@
 
 ## Prochaines actions
 
-- Valider la stack (action TypeScript sur Node 24), l'architecture, le plan TS-01 à TS-13 et les 4 points ouverts.
-- Étape 5 : développement.
+- Démo réelle : dépôt bac à sable `Prim-Spowa/secu-echo-sandbox` à créer par Ali (sinon démo = tests + auto-analyse).
+- Étape 6 : documentation (`docs/06-documentation.md`).
+- Lot 2 : US-09, 10, 15, 20, 22, 23, 25, 26.
+
+## Avancement du développement
+
+| Story | État |
+|---|---|
+| TS-01 Socle, CI | ✅ |
+| TS-02 Finding, masquage, configuration | ✅ |
+| TS-03 Moteur de règles | ✅ (29 règles) |
+| TS-04 Secrets arbre actuel | ✅ |
+| TS-05 Secrets historique (incrémental) | ✅ vérifié sur un vrai runner |
+| TS-06 npm + OSV | ✅ vérifié sur un vrai runner (3 issues ouvertes sur Secu-Echo) |
+| TS-07 Maven | ✅ (mvn non testé en réel : pas de projet Maven ici) |
+| TS-08 Workflows | ✅ |
+| TS-09 SAST TS + Java | ✅ |
+| TS-10 Rapport, note, statut | ✅ |
+| TS-11 Issues | ✅ vérifié sur un vrai runner |
+| TS-12 Outil d'installation | ✅ (testé avec API simulée) |
+| TS-13 Orchestration, auto-analyse, README | ✅ (démo bac à sable en attente) |
+
+Tests : 147, couverture 94 %. CI verte.
