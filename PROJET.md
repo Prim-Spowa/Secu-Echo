@@ -41,7 +41,7 @@
 
 ## Prochaines actions
 
-- Démo réelle : dépôt bac à sable `Prim-Spowa/secu-echo-sandbox` à créer par Ali (sinon démo = tests + auto-analyse).
+- Démo réelle faite sur Voxtrait (PR #41) : décider de fusionner ou non la PR (voir l'avertissement sur les issues).
 - Étape 6 : documentation (`docs/06-documentation.md`).
 - Lot 2 : US-09, 10, 15, 20, 22, 23, 25, 26.
 
@@ -64,3 +64,15 @@
 | TS-13 Orchestration, auto-analyse, README | ✅ (démo bac à sable en attente) |
 
 Tests : 147, couverture 94 %. CI verte.
+
+## Démonstration (30/11/2026) — Voxtrait, PR #41
+
+- **Premier passage :** 3 faux positifs critiques sur des URL PostgreSQL locales (`fandub:fandub@localhost`, docker-compose et service de CI). La règle a été corrigée : les bases locales sont ignorées.
+- **`.env.test`** est versionné volontairement (ST 11.3) ; il est ignoré par `.secu-echo.yml`, avec sa justification.
+- **Résultat final : note F**, check en échec, ce qui est un vrai positif. 52 problèmes :
+  - 6 critiques : `next@14.2.35` (3 failles d'exécution de code à distance), `tinypool@1.1.1` (2), `vitest@2.1.9` (1) ;
+  - 14 élevés ;
+  - 29 moyens, dont 5 sur les workflows (permissions absentes, 4 actions non épinglées) ;
+  - 3 faibles.
+- **Constat pour le lot 2 :** une issue par faille donne trop d'issues. Il faut regrouper par paquet (une issue par dépendance, avec toutes ses failles).
+- **Ajout :** le rapport est aussi affiché dans le journal de l'action.
