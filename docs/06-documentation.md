@@ -1,6 +1,6 @@
 # 06 — Documentation : Secu-Echo (MVP)
 
-> Versions livrées : MVP, lot 2 et stories « Could », le 30/11/2026, version **v1.0.0**. Le lot 2 est décrit dans la partie 3, les stories « Could » dans la partie 4.
+> Versions livrées : MVP, lot 2 et stories « Could », le 30/11/2026, version **1.0.0** (`package.json`, notes dans `CHANGELOG.md`). Le lot 2 est décrit dans la partie 3, les stories « Could » dans la partie 4.
 > Sources : `02-cahier-des-charges.md`, `03-user-stories.md`, `04-stories-techniques.md`, le code et la démonstration sur Voxtrait (PR #41).
 > Le [README](../README.md) contient l'installation pas à pas, la configuration et le format des règles. Ce document ne le répète pas : il le complète.
 

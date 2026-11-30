@@ -1,6 +1,6 @@
 # Secu-Echo
 
-**Étape en cours :** 7 — **Livré, v1.0.0** : MVP, lot 2 et stories Could (US-24, US-28, US-29) le 30/11/2026. Toutes les user stories sont faites.
+**Étape en cours :** 7 — **Livré (version 1.0.0, commit 109047e)** : MVP, lot 2 et stories Could (US-24, US-28, US-29) le 30/11/2026. Toutes les user stories sont faites.
 
 ## Synthèse de départ (étape 0)
 
@@ -100,4 +100,4 @@ Tests : 174, couverture 93 %. Règles : 27.
 | US-28 Guide de contribution | ✅ CONTRIBUTING.md, modèle de PR, `npm run new-rule` |
 | US-29 Rapport HTML | ✅ dans l'artefact, test anti-fuite et anti-injection |
 
-Version **v1.0.0** publiée (tag et release GitHub).
+Version 1.0.0 : la session ne peut ni pousser de tag ni créer de release. **À faire par Ali** : créer la release `v1.0.0` sur le commit `109047e` (notes dans CHANGELOG.md).
