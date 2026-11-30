@@ -1,0 +1,20 @@
+id: SE-SAST-TS-DOM-XSS
+family: sast
+severity: moyen
+sensitive: true
+title: Insertion HTML non échappée dans le DOM
+files: ['**/*.ts', '**/*.tsx', '**/*.js', '**/*.jsx', '**/*.mjs', '**/*.cjs']
+excludeFiles: ['**/*.spec.ts', '**/*.test.*', '**/test/**', '**/tests/**', '**/__tests__/**', '**/e2e/**', '**/cypress/**']
+detector:
+  type: regex
+  pattern: '\.(?:innerHTML|outerHTML)\s*=(?!=)|\bdocument\.write(?:ln)?\s*\('
+recommendation: >-
+  Écrire dans innerHTML/outerHTML ou document.write avec une donnée externe permet une
+  attaque XSS. Utilisez textContent, ou le binding Angular qui assainit le contenu.
+tests:
+  positive:
+    - 'element.innerHTML = reponse.message;'
+    - 'document.write(params.get("q"));'
+  negative:
+    - 'element.textContent = reponse.message;'
+    - 'if (element.innerHTML === "") {}'

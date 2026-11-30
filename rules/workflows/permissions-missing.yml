@@ -1,0 +1,33 @@
+id: SE-WF-PERMISSIONS-MISSING
+family: workflow
+severity: moyen
+title: Workflow sans déclaration de permissions
+files: ['.github/workflows/*.yml', '.github/workflows/*.yaml']
+detector:
+  type: workflow-permissions
+  mode: missing
+recommendation: >-
+  Sans déclaration, le jeton du workflow reçoit les permissions par défaut du dépôt, souvent
+  trop larges. Ajoutez « permissions: contents: read » en tête du workflow, puis élargissez
+  au cas par cas dans les jobs.
+tests:
+  positive:
+    - file: .github/workflows/ci.yml
+      content: |
+        on: push
+        jobs:
+          build:
+            runs-on: ubuntu-latest
+            steps:
+              - run: echo ok
+  negative:
+    - file: .github/workflows/ci.yml
+      content: |
+        on: push
+        jobs:
+          build:
+            runs-on: ubuntu-latest
+            permissions:
+              contents: read
+            steps:
+              - run: echo ok

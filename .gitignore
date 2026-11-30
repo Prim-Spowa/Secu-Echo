@@ -1,0 +1,5 @@
+node_modules/
+coverage/
+*.log
+.DS_Store
+# dist/ est volontairement versionné : une action JavaScript s'exécute depuis dist/.

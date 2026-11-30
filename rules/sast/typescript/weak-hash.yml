@@ -1,0 +1,18 @@
+id: SE-SAST-TS-WEAK-HASH
+family: sast
+severity: moyen
+title: Algorithme de hachage faible (MD5 / SHA-1)
+files: ['**/*.ts', '**/*.tsx', '**/*.js', '**/*.jsx', '**/*.mjs', '**/*.cjs']
+excludeFiles: ['**/*.spec.ts', '**/*.test.*', '**/test/**', '**/tests/**', '**/__tests__/**', '**/e2e/**', '**/cypress/**']
+detector:
+  type: regex
+  flags: i
+  pattern: 'createHash\(\s*[''"](?:md5|sha1)[''"]\s*\)'
+recommendation: >-
+  MD5 et SHA-1 ne doivent pas servir à protéger des mots de passe ou des signatures.
+  Pour des mots de passe, utilisez argon2 ou bcrypt ; pour une empreinte, SHA-256.
+tests:
+  positive:
+    - 'const h = crypto.createHash("md5").update(motDePasse).digest("hex");'
+  negative:
+    - 'const h = crypto.createHash("sha256").update(contenu).digest("hex");'

@@ -1,0 +1,21 @@
+id: SE-SAST-JAVA-SQL-INJECTION
+family: sast
+severity: eleve
+sensitive: true
+title: Requête SQL construite par concaténation
+files: ['**/*.java']
+excludeFiles: ['**/src/test/**']
+detector:
+  type: regex
+  flags: i
+  pattern: '"\s*(?:select|insert|update|delete)\b[^"]*"\s*\+\s*[A-Za-z_]|\b(?:executeQuery|executeUpdate|prepareStatement|createQuery|createNativeQuery|queryForList|queryForObject)\s*\(\s*"[^"]*"\s*\+'
+recommendation: >-
+  Une requête construite par concaténation permet une injection SQL. Utilisez des
+  paramètres liés (PreparedStatement avec ?, @Query avec :param, JdbcTemplate avec arguments).
+tests:
+  positive:
+    - 'String sql = "SELECT * FROM users WHERE id = " + id;'
+    - 'em.createQuery("from User u where u.name = ''" + nom + "''");'
+  negative:
+    - 'String sql = "SELECT * FROM users WHERE id = ?";'
+    - 'log.info("Selection terminee pour " + id);'

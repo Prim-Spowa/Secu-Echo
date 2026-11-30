@@ -1,0 +1,33 @@
+id: SE-WF-PERMISSIONS-WRITE-ALL
+family: workflow
+severity: eleve
+title: Workflow avec permissions maximales (write-all)
+files: ['.github/workflows/*.yml', '.github/workflows/*.yaml']
+detector:
+  type: workflow-permissions
+  mode: write-all
+recommendation: >-
+  Remplacez write-all par les seules permissions nécessaires, par exemple
+  « permissions: contents: read ».
+tests:
+  positive:
+    - file: .github/workflows/ci.yml
+      content: |
+        on: push
+        permissions: write-all
+        jobs:
+          build:
+            runs-on: ubuntu-latest
+            steps:
+              - run: echo ok
+  negative:
+    - file: .github/workflows/ci.yml
+      content: |
+        on: push
+        permissions:
+          contents: read
+        jobs:
+          build:
+            runs-on: ubuntu-latest
+            steps:
+              - run: echo ok

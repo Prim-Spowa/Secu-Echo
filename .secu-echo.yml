@@ -1,0 +1,7 @@
+# Configuration de Secu-Echo pour son propre dépôt.
+exclude:
+  # Les règles et les jeux de test contiennent volontairement des exemples de failles
+  # et des secrets factices (coupés par le marqueur «»).
+  - "rules/**"
+  - "tests/**"
+  - "docs/**"

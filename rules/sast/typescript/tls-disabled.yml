@@ -1,0 +1,18 @@
+id: SE-SAST-TS-TLS-DISABLED
+family: sast
+severity: eleve
+title: Vérification des certificats TLS désactivée
+files: ['**/*.ts', '**/*.tsx', '**/*.js', '**/*.jsx', '**/*.mjs', '**/*.cjs']
+excludeFiles: ['**/*.spec.ts', '**/*.test.*', '**/test/**', '**/tests/**', '**/__tests__/**', '**/e2e/**', '**/cypress/**']
+detector:
+  type: regex
+  pattern: 'rejectUnauthorized\s*:\s*false|NODE_TLS_REJECT_UNAUTHORIZED\s*=\s*[''"]?0'
+recommendation: >-
+  Sans vérification du certificat, un attaquant sur le réseau peut intercepter le trafic.
+  Gardez rejectUnauthorized à true et ajoutez si besoin l'autorité de certification via l'option ca.
+tests:
+  positive:
+    - 'const agent = new https.Agent({ rejectUnauthorized: false });'
+    - 'process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";'
+  negative:
+    - 'const agent = new https.Agent({ rejectUnauthorized: true });'

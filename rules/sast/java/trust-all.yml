@@ -1,0 +1,18 @@
+id: SE-SAST-JAVA-TRUST-ALL
+family: sast
+severity: eleve
+title: Certificats ou noms d'hôte TLS acceptés sans vérification
+files: ['**/*.java']
+excludeFiles: ['**/src/test/**']
+detector:
+  type: regex
+  pattern: '\bTrustAllStrategy\b|\bNoopHostnameVerifier\b|ALLOW_ALL_HOSTNAME_VERIFIER|checkServerTrusted\s*\([^)]*\)\s*(?:throws\s+[\w.]+\s*)?\{\s*\}'
+recommendation: >-
+  Accepter tous les certificats expose aux attaques de l'homme du milieu. Ajoutez le
+  certificat de confiance dans un truststore au lieu de désactiver la vérification.
+tests:
+  positive:
+    - 'SSLContexts.custom().loadTrustMaterial(null, new TrustAllStrategy()).build();'
+    - 'public void checkServerTrusted(X509Certificate[] c, String a) {}'
+  negative:
+    - 'SSLContexts.custom().loadTrustMaterial(truststore, null).build();'

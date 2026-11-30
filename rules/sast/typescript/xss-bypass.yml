@@ -1,0 +1,19 @@
+id: SE-SAST-TS-XSS-BYPASS
+family: sast
+severity: eleve
+sensitive: true
+title: Contournement de la protection XSS d'Angular
+files: ['**/*.ts', '**/*.tsx', '**/*.js', '**/*.jsx', '**/*.mjs', '**/*.cjs']
+excludeFiles: ['**/*.spec.ts', '**/*.test.*', '**/test/**', '**/tests/**', '**/__tests__/**', '**/e2e/**', '**/cypress/**']
+detector:
+  type: regex
+  pattern: '\bbypassSecurityTrust(?:Html|Script|Style|Url|ResourceUrl)\s*\('
+recommendation: >-
+  bypassSecurityTrust* désactive l'assainissement d'Angular. Ne l'utilisez que sur un
+  contenu entièrement maîtrisé ; pour une donnée externe, laissez Angular l'assainir ou
+  utilisez DomSanitizer.sanitize().
+tests:
+  positive:
+    - 'this.html = this.sanitizer.bypassSecurityTrustHtml(commentaire.texte);'
+  negative:
+    - 'this.html = this.sanitizer.sanitize(SecurityContext.HTML, commentaire.texte);'

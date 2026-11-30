@@ -1,0 +1,31 @@
+id: SE-WF-ACTION-NOT-PINNED
+family: workflow
+severity: moyen
+title: Action tierce non épinglée par SHA
+files: ['.github/workflows/*.yml', '.github/workflows/*.yaml']
+detector:
+  type: action-pinning
+recommendation: >-
+  Un tag (v4) ou une branche peut être déplacé vers du code malveillant. Référencez l'action
+  par le SHA complet de son commit, en gardant la version en commentaire :
+  « uses: owner/action@<sha-40-caracteres> # v4.2.0 ».
+tests:
+  positive:
+    - file: .github/workflows/ci.yml
+      content: |
+        on: push
+        jobs:
+          build:
+            runs-on: ubuntu-latest
+            steps:
+              - uses: un-editeur/une-action@v3
+  negative:
+    - file: .github/workflows/ci.yml
+      content: |
+        on: push
+        jobs:
+          build:
+            runs-on: ubuntu-latest
+            steps:
+              - uses: un-editeur/une-action@0123456789abcdef0123456789abcdef01234567 # v3
+              - uses: ./actions/locale

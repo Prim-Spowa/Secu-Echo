@@ -1,0 +1,31 @@
+name: Secu-Echo
+description: Contrôle la sécurité d'un dépôt (secrets, historique git, dépendances, code, workflows) et bloque en cas de problème critique.
+author: Prim-Spowa
+branding:
+  icon: shield
+  color: red
+inputs:
+  token:
+    description: Jeton utilisé pour les issues. Par défaut, le GITHUB_TOKEN du workflow.
+    required: false
+    default: ${{ github.token }}
+  config-path:
+    description: Chemin du fichier de configuration du dépôt analysé.
+    required: false
+    default: .secu-echo.yml
+  fail-on:
+    description: Gravité minimale qui fait échouer le check (critique, eleve, moyen, faible).
+    required: false
+    default: critique
+  create-issues:
+    description: Ouvrir des issues lors d'un push sur la branche par défaut (true/false).
+    required: false
+    default: 'true'
+outputs:
+  grade:
+    description: Note de sécurité de A à F.
+  findings-count:
+    description: Nombre de problèmes actifs.
+runs:
+  using: node24
+  main: dist/index.js

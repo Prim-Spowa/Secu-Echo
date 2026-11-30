@@ -1,0 +1,19 @@
+id: SE-SAST-JAVA-CSRF-DISABLED
+family: sast
+severity: moyen
+title: Protection CSRF désactivée (Spring Security)
+files: ['**/*.java']
+excludeFiles: ['**/src/test/**']
+detector:
+  type: regex
+  pattern: '\.csrf\(\s*\)\s*\.disable\(\)|\.csrf\(\s*(?:AbstractHttpConfigurer::disable|\w+\s*->\s*\w+\.disable\(\))\s*\)'
+recommendation: >-
+  Ne désactivez CSRF que pour une API sans état authentifiée par jeton (pas de cookie de
+  session). Dans ce cas, ignorez ce problème dans .secu-echo.yml en le justifiant.
+tests:
+  positive:
+    - 'http.csrf().disable();'
+    - 'http.csrf(AbstractHttpConfigurer::disable);'
+    - 'http.csrf(csrf -> csrf.disable());'
+  negative:
+    - 'http.csrf(Customizer.withDefaults());'

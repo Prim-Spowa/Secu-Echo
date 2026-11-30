@@ -1,0 +1,18 @@
+id: SE-SAST-JAVA-WEAK-HASH
+family: sast
+severity: moyen
+title: Hachage faible ou absent pour des mots de passe
+files: ['**/*.java']
+excludeFiles: ['**/src/test/**']
+detector:
+  type: regex
+  pattern: 'MessageDigest\.getInstance\(\s*"(?:MD5|SHA-?1)"\s*\)|\bnew\s+(?:Md5PasswordEncoder|MessageDigestPasswordEncoder)\b|\bNoOpPasswordEncoder\b'
+recommendation: >-
+  Pour des mots de passe, utilisez BCryptPasswordEncoder ou Argon2PasswordEncoder
+  (PasswordEncoderFactories.createDelegatingPasswordEncoder()).
+tests:
+  positive:
+    - 'MessageDigest md = MessageDigest.getInstance("MD5");'
+    - 'return NoOpPasswordEncoder.getInstance();'
+  negative:
+    - 'MessageDigest md = MessageDigest.getInstance("SHA-256");'

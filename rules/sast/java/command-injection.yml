@@ -1,0 +1,19 @@
+id: SE-SAST-JAVA-COMMAND-INJECTION
+family: sast
+severity: eleve
+sensitive: true
+title: Commande système construite à partir d'une variable
+files: ['**/*.java']
+excludeFiles: ['**/src/test/**']
+detector:
+  type: regex
+  pattern: '\bRuntime\.getRuntime\(\)\.exec\s*\([^)]*\+|\bnew\s+ProcessBuilder\s*\([^)]*\+'
+recommendation: >-
+  Passez la commande et ses arguments séparément (new ProcessBuilder("git", "clone", url))
+  et validez les entrées contre une liste blanche.
+tests:
+  positive:
+    - 'Runtime.getRuntime().exec("ping " + hote);'
+    - 'new ProcessBuilder("sh", "-c", "ls " + dossier).start();'
+  negative:
+    - 'new ProcessBuilder("git", "clone", url).start();'

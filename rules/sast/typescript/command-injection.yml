@@ -1,0 +1,20 @@
+id: SE-SAST-TS-COMMAND-INJECTION
+family: sast
+severity: eleve
+sensitive: true
+title: Commande système construite à partir d'une variable
+files: ['**/*.ts', '**/*.tsx', '**/*.js', '**/*.jsx', '**/*.mjs', '**/*.cjs']
+excludeFiles: ['**/*.spec.ts', '**/*.test.*', '**/test/**', '**/tests/**', '**/__tests__/**', '**/e2e/**', '**/cypress/**']
+detector:
+  type: regex
+  pattern: '\b(?:exec|execSync|spawn|spawnSync)\s*\(\s*(?:\x60[^\x60]*\$\{|[''"][^''"]*[''"]\s*\+)'
+recommendation: >-
+  Une commande construite par concaténation permet d'injecter d'autres commandes.
+  Utilisez execFile/spawn avec un tableau d'arguments, sans shell.
+tests:
+  positive:
+    - 'exec(`git clone ${url}`);'
+    - 'execSync("ls " + dossier);'
+  negative:
+    - 'execFile("git", ["clone", url]);'
+    - 'exec("npm test");'

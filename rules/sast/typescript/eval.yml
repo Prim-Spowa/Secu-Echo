@@ -1,0 +1,20 @@
+id: SE-SAST-TS-EVAL
+family: sast
+severity: eleve
+sensitive: true
+title: Exécution de code dynamique (eval / new Function)
+files: ['**/*.ts', '**/*.tsx', '**/*.js', '**/*.jsx', '**/*.mjs', '**/*.cjs']
+excludeFiles: ['**/*.spec.ts', '**/*.test.*', '**/test/**', '**/tests/**', '**/__tests__/**', '**/e2e/**', '**/cypress/**']
+detector:
+  type: regex
+  pattern: '(?<![\w.])eval\s*\(|\bnew\s+Function\s*\('
+recommendation: >-
+  eval et new Function exécutent du texte comme du code : une donnée externe peut alors
+  exécuter n'importe quoi. Utilisez JSON.parse ou une table de correspondance.
+tests:
+  positive:
+    - 'const resultat = eval(saisie);'
+    - 'const f = new Function("a", corps);'
+  negative:
+    - 'const resultat = JSON.parse(saisie);'
+    - 'model.evaluate(x);'
