@@ -13,6 +13,7 @@ const state = vi.hoisted(() => ({
   summary: '',
   context: {} as Record<string, unknown>,
   issuesCreated: 0,
+  logs: '',
 }));
 
 vi.mock('@actions/core', () => ({
@@ -20,7 +21,9 @@ vi.mock('@actions/core', () => ({
   setOutput: (k: string, v: string) => (state.outputs[k] = v),
   setFailed: (m: string) => state.failed.push(m),
   setSecret: (v: string) => state.secrets.push(v),
-  info: () => {},
+  info: (m: string) => void (state.logs += `${m}\n`),
+  startGroup: () => {},
+  endGroup: () => {},
   warning: () => {},
   summary: { addRaw: (md: string) => ({ write: async () => void (state.summary = md) }) },
 }));
@@ -75,7 +78,7 @@ function configure(repo: TempRepo, eventName: string, ref: string) {
 
 describe('run()', () => {
   beforeEach(() => {
-    Object.assign(state, { outputs: {}, failed: [], secrets: [], summary: '', issuesCreated: 0 });
+    Object.assign(state, { outputs: {}, failed: [], secrets: [], summary: '', issuesCreated: 0, logs: '' });
   });
 
   it('échoue en cas de secret, masque sa valeur et ouvre les issues sur un push vers main', async () => {
@@ -88,6 +91,8 @@ describe('run()', () => {
     expect(state.secrets).toEqual([FAKE.aws]);
     expect(state.summary).toContain('SE-SECRET-AWS-ACCESS-KEY');
     expect(state.summary).not.toContain(FAKE.aws);
+    expect(state.logs).toContain('SE-SECRET-AWS-ACCESS-KEY');
+    expect(state.logs).not.toContain(FAKE.aws);
     expect(state.issuesCreated).toBe(2);
   });
 

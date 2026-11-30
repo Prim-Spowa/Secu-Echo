@@ -78,6 +78,10 @@ export async function run(): Promise<void> {
     });
     const markdown = renderMarkdown(report);
     await core.summary.addRaw(markdown).write();
+    // Copie dans le journal : lisible aussi depuis « gh run view --log » (aucune valeur de secret dans le rapport).
+    core.startGroup(`Rapport Secu-Echo — note ${report.grade}`);
+    core.info(markdown);
+    core.endGroup();
 
     // Rapport téléchargeable
     const outDir = path.join(process.env.RUNNER_TEMP ?? os.tmpdir(), 'secu-echo-report');

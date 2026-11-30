@@ -72936,6 +72936,9 @@ function issueCommand(command, properties, message) {
   const cmd = new Command(command, properties, message);
   process.stdout.write(cmd.toString() + os.EOL);
 }
+function issue(name, message = "") {
+  issueCommand(name, {}, message);
+}
 var CMD_STRING = "::";
 var Command = class {
   constructor(command, properties, message) {
@@ -74844,6 +74847,12 @@ function warning(message, properties = {}) {
 }
 function info(message) {
   process.stdout.write(message + os5.EOL);
+}
+function startGroup(name) {
+  issue("group", name);
+}
+function endGroup() {
+  issue("endgroup");
 }
 
 // node_modules/@actions/artifact/lib/internal/shared/config.js
@@ -165348,6 +165357,9 @@ async function run() {
     });
     const markdown = renderMarkdown(report);
     await summary.addRaw(markdown).write();
+    startGroup(`Rapport Secu-Echo \u2014 note ${report.grade}`);
+    info(markdown);
+    endGroup();
     const outDir = path21.join(process.env.RUNNER_TEMP ?? os10.tmpdir(), "secu-echo-report");
     await mkdir3(outDir, { recursive: true });
     await writeFile3(path21.join(outDir, "report.md"), markdown);
