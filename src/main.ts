@@ -12,6 +12,7 @@ import path from 'node:path';
 import { analyze } from './analyze.js';
 import { isAtLeast, SEVERITIES, type Severity } from './findings.js';
 import { resolveHistoryRange, saveHistoryState } from './github/history-cache.js';
+import { defaultMavenRunner } from './scanners/dependencies/maven.js';
 import { buildReport, renderJson, renderMarkdown } from './report/markdown.js';
 
 /** Convertit l'entrée `fail-on` (avec ou sans accents) en gravité. */
@@ -38,7 +39,13 @@ export async function run(): Promise<void> {
     const historyRange = await resolveHistoryRange(root, stateDir, cache);
     core.info(historyRange === 'all' ? 'Analyse de tout l’historique git' : `Analyse des nouveaux commits (${historyRange})`);
 
-    const result = await analyze({ root, configPath, historyRange });
+    const resolveMaven = (core.getInput('resolve-maven') || 'true').trim().toLowerCase() !== 'false';
+    const result = await analyze({
+      root,
+      configPath,
+      historyRange,
+      mavenRunner: resolveMaven ? defaultMavenRunner(root) : undefined,
+    });
     // Filet de sécurité : GitHub masque ces valeurs si elles apparaissaient dans un journal.
     result.secretValues.forEach((v) => core.setSecret(v));
 

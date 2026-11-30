@@ -10,6 +10,9 @@ import { dedupe, type Finding, type PartialCheck } from './findings.js';
 import { loadRules } from './rules/loader.js';
 import type { Rule } from './rules/schema.js';
 import { scanCode } from './scanners/code.js';
+import { scanDependencies } from './scanners/dependencies/index.js';
+import type { MavenRunner } from './scanners/dependencies/maven.js';
+import type { OsvClient } from './scanners/dependencies/osv.js';
 import { listFiles, readFiles } from './scanners/files.js';
 import { scanHistory } from './scanners/history.js';
 import { scanSecrets } from './scanners/secrets.js';
@@ -22,6 +25,11 @@ export interface AnalyzeOptions {
   rules?: Rule[];
   /** Plage d'historique à analyser ; `undefined` = pas d'analyse d'historique. */
   historyRange?: 'all' | string;
+  /** Contrôle des dépendances (par défaut : activé). */
+  dependencies?: boolean;
+  osv?: OsvClient;
+  /** Exécution de Maven ; absent = lecture simple des pom.xml. */
+  mavenRunner?: MavenRunner;
 }
 
 export interface AnalyzeResult {
@@ -84,7 +92,14 @@ export async function analyze(opts: AnalyzeOptions): Promise<AnalyzeResult> {
     }
   }
 
-  // 3. Code (SAST) et workflows
+  // 3. Dépendances (npm, Maven) comparées à OSV.dev
+  if (opts.dependencies !== false) {
+    const deps = await scanDependencies(files, { osv: opts.osv, mavenRunner: opts.mavenRunner });
+    findings.push(...deps.findings);
+    partialChecks.push(...deps.partialChecks);
+  }
+
+  // 4. Code (SAST) et workflows
   findings.push(...scanCode(rules, files));
 
   const { active, ignored } = applyConfig(dedupe(findings), config);

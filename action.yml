@@ -21,6 +21,12 @@ inputs:
     description: Ouvrir des issues lors d'un push sur la branche par défaut (true/false).
     required: false
     default: 'true'
+  resolve-maven:
+    description: >-
+      Lancer « mvn dependency:list » pour obtenir les versions Maven réellement résolues
+      (exécute les plugins déclarés par le projet). Sinon, lecture simple des pom.xml.
+    required: false
+    default: 'true'
 outputs:
   grade:
     description: Note de sécurité de A à F.
