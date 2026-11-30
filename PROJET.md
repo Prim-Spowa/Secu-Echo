@@ -51,7 +51,7 @@
 |---|---|
 | TS-01 Socle, CI | ✅ |
 | TS-02 Finding, masquage, configuration | ✅ |
-| TS-03 Moteur de règles | ✅ (29 règles) |
+| TS-03 Moteur de règles | ✅ (25 règles) |
 | TS-04 Secrets arbre actuel | ✅ |
 | TS-05 Secrets historique (incrémental) | ✅ vérifié sur un vrai runner |
 | TS-06 npm + OSV | ✅ vérifié sur un vrai runner (3 issues ouvertes sur Secu-Echo) |
