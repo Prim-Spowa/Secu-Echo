@@ -12,6 +12,7 @@ import path from 'node:path';
 import { analyze } from './analyze.js';
 import { isAtLeast, SEVERITIES, type Severity } from './findings.js';
 import { resolveHistoryRange, saveHistoryState } from './github/history-cache.js';
+import { octokitIssuesApi, syncIssues, type OctokitLike } from './github/issues.js';
 import { defaultMavenRunner } from './scanners/dependencies/maven.js';
 import { buildReport, renderJson, renderMarkdown } from './report/markdown.js';
 
@@ -24,6 +25,14 @@ export function parseFailOn(value: string): Severity {
     .replace(/[̀-ͯ]/g, '');
   if ((SEVERITIES as readonly string[]).includes(v)) return v as Severity;
   throw new Error(`Entrée fail-on invalide : « ${value} » (attendu : ${SEVERITIES.join(', ')})`);
+}
+
+/**
+ * Les issues ne sont ouvertes que lors d'un push sur la branche par défaut :
+ * jamais sur une PR (bruit, et pas de droits d'écriture pour les PR de forks).
+ */
+export function shouldCreateIssues(eventName: string, ref: string, defaultBranch: string | undefined, enabled: boolean): boolean {
+  return enabled && eventName === 'push' && !!defaultBranch && ref === `refs/heads/${defaultBranch}`;
 }
 
 export async function run(): Promise<void> {
@@ -83,6 +92,18 @@ export async function run(): Promise<void> {
       );
     } catch (e) {
       core.warning(`Rapport non téléversé : ${(e as Error).message}`);
+    }
+
+    const defaultBranch = (context.payload.repository as { default_branch?: string } | undefined)?.default_branch;
+    const issuesEnabled = (core.getInput('create-issues') || 'true').trim().toLowerCase() !== 'false';
+    if (shouldCreateIssues(context.eventName, context.ref, defaultBranch, issuesEnabled) && report.findings.length > 0) {
+      try {
+        const octokit = github.getOctokit(core.getInput('token')) as unknown as OctokitLike;
+        const res = await syncIssues(octokitIssuesApi(octokit, context.repo.owner, context.repo.repo), report.findings, runUrl);
+        core.info(`Issues : ${res.created.length} créée(s), ${res.alreadyOpen} déjà ouverte(s), ${res.deferred} reportée(s).`);
+      } catch (e) {
+        core.warning(`Issues non créées (vérifiez « permissions: issues: write ») : ${(e as Error).message}`);
+      }
     }
 
     core.setOutput('grade', report.grade);

@@ -165126,6 +165126,95 @@ async function saveHistoryState(stateDir, headSha, runId, cache) {
   await cache.saveCache([stateDir], `${CACHE_PREFIX}${headSha}-${runId}`);
 }
 
+// src/github/issues.ts
+var ISSUE_LABEL = "secu-echo";
+var MARK = /<!-- secu-echo:fingerprint=([0-9a-f]+) -->/;
+var MAX_NEW_ISSUES = 20;
+function fingerprintComment(fp) {
+  return `<!-- secu-echo:fingerprint=${fp} -->`;
+}
+function extractFingerprint(body3) {
+  return body3 ? MARK.exec(body3)?.[1] : void 0;
+}
+var SECRET_PROCEDURE = `### Que faire ?
+1. **R\xE9voquez** le secret aupr\xE8s du service concern\xE9 : il doit \xEAtre consid\xE9r\xE9 comme compromis, m\xEAme s'il a \xE9t\xE9 supprim\xE9 du code.
+2. **G\xE9n\xE9rez** un nouveau secret et stockez-le dans un secret GitHub ou un coffre-fort, jamais dans le code.
+3. **Nettoyez l'historique** git si n\xE9cessaire (git filter-repo ou BFG), puis pr\xE9venez les personnes qui ont clon\xE9 le d\xE9p\xF4t.`;
+function issueContent(f, runUrl) {
+  const footer = `
+
+---
+<sub>Issue ouverte automatiquement par Secu-Echo.</sub>
+${fingerprintComment(f.fingerprint)}`;
+  if (f.sensitive) {
+    const body4 = [
+      `Secu-Echo a d\xE9tect\xE9 un **probl\xE8me sensible** de gravit\xE9 **${SEVERITY_LABELS[f.severity].toLowerCase()}**.`,
+      "",
+      "Par s\xE9curit\xE9, ce d\xE9p\xF4t pouvant \xEAtre public, aucun d\xE9tail n'est donn\xE9 ici.",
+      `\u{1F449} Consultez le rapport de l'ex\xE9cution : ${runUrl}`,
+      ...f.family === "secret" ? ["", SECRET_PROCEDURE] : []
+    ].join("\n");
+    return { title: `Secu-Echo : probl\xE8me ${f.severity === "critique" ? "critique" : "sensible"} d\xE9tect\xE9`, body: body4 + footer };
+  }
+  const location2 = f.line ? `${f.file}:${f.line}` : f.file;
+  const body3 = [
+    `**Gravit\xE9 :** ${SEVERITY_LABELS[f.severity]}`,
+    `**R\xE8gle :** \`${f.ruleId}\``,
+    `**Emplacement :** \`${location2}\``,
+    ...f.detail ? [`**D\xE9tail :** ${f.detail}`] : [],
+    "",
+    `### Recommandation`,
+    f.recommendation,
+    "",
+    `Rapport complet : ${runUrl}`
+  ].join("\n");
+  return { title: `Secu-Echo : ${f.title}`, body: body3 + footer };
+}
+async function syncIssues(api, findings, runUrl) {
+  const result = { created: [], alreadyOpen: 0, deferred: 0 };
+  if (findings.length === 0) return result;
+  await api.ensureLabel(ISSUE_LABEL);
+  const existing = new Set((await api.listOpenIssueBodies(ISSUE_LABEL)).map(extractFingerprint).filter(Boolean));
+  for (const f of sortFindings(findings)) {
+    if (existing.has(f.fingerprint)) {
+      result.alreadyOpen++;
+      continue;
+    }
+    if (result.created.length >= MAX_NEW_ISSUES) {
+      result.deferred++;
+      continue;
+    }
+    const { title, body: body3 } = issueContent(f, runUrl);
+    result.created.push(await api.createIssue(title, body3, [ISSUE_LABEL]));
+    existing.add(f.fingerprint);
+  }
+  return result;
+}
+function octokitIssuesApi(octokit, owner, repo) {
+  return {
+    async ensureLabel(name) {
+      try {
+        await octokit.rest.issues.getLabel({ owner, repo, name });
+      } catch {
+        await octokit.rest.issues.createLabel({ owner, repo, name, color: "b60205", description: "Probl\xE8me d\xE9tect\xE9 par Secu-Echo" });
+      }
+    },
+    async listOpenIssueBodies(label) {
+      const bodies = [];
+      for (let page = 1; page <= 20; page++) {
+        const { data } = await octokit.rest.issues.listForRepo({ owner, repo, labels: label, state: "open", per_page: 100, page });
+        bodies.push(...data.filter((i) => !i.pull_request).map((i) => i.body ?? ""));
+        if (data.length < 100) break;
+      }
+      return bodies;
+    },
+    async createIssue(title, body3, labels) {
+      const { data } = await octokit.rest.issues.create({ owner, repo, title, body: body3, labels });
+      return data.number;
+    }
+  };
+}
+
 // src/report/grade.ts
 function countBySeverity(findings) {
   const counts = Object.fromEntries(SEVERITIES.map((s) => [s, 0]));
@@ -165219,6 +165308,9 @@ function parseFailOn(value) {
   if (SEVERITIES.includes(v)) return v;
   throw new Error(`Entr\xE9e fail-on invalide : \xAB ${value} \xBB (attendu : ${SEVERITIES.join(", ")})`);
 }
+function shouldCreateIssues(eventName, ref, defaultBranch, enabled2) {
+  return enabled2 && eventName === "push" && !!defaultBranch && ref === `refs/heads/${defaultBranch}`;
+}
 async function run() {
   try {
     const root = process.env.GITHUB_WORKSPACE ?? process.cwd();
@@ -165268,6 +165360,17 @@ async function run() {
       );
     } catch (e) {
       warning(`Rapport non t\xE9l\xE9vers\xE9 : ${e.message}`);
+    }
+    const defaultBranch = context5.payload.repository?.default_branch;
+    const issuesEnabled = (getInput("create-issues") || "true").trim().toLowerCase() !== "false";
+    if (shouldCreateIssues(context5.eventName, context5.ref, defaultBranch, issuesEnabled) && report.findings.length > 0) {
+      try {
+        const octokit = getOctokit(getInput("token"));
+        const res = await syncIssues(octokitIssuesApi(octokit, context5.repo.owner, context5.repo.repo), report.findings, runUrl);
+        info(`Issues : ${res.created.length} cr\xE9\xE9e(s), ${res.alreadyOpen} d\xE9j\xE0 ouverte(s), ${res.deferred} report\xE9e(s).`);
+      } catch (e) {
+        warning(`Issues non cr\xE9\xE9es (v\xE9rifiez \xAB permissions: issues: write \xBB) : ${e.message}`);
+      }
     }
     setOutput("grade", report.grade);
     setOutput("findings-count", String(report.findings.length));
