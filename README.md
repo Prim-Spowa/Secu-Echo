@@ -5,9 +5,10 @@
 - 🔑 **les secrets** (clés API, jetons, mots de passe, clés privées, fichiers `.env`), dans le code actuel **et dans tout l'historique git** ;
 - 📦 **les dépendances** npm et Maven qui ont des failles connues (base publique [OSV.dev](https://osv.dev)) ;
 - 🧪 **le code** TypeScript/JavaScript (Angular, Node) et Java (Spring Boot) : XSS, injections, TLS désactivé, hachage faible… ;
-- ⚙️ **les workflows GitHub Actions** : permissions trop larges, actions non épinglées par SHA.
+- ⚙️ **les workflows GitHub Actions** : permissions trop larges, actions non épinglées par SHA, `pull_request_target` qui exécute le code d'une PR, injection de données non fiables dans un script ;
+- 🛡️ **les réglages du dépôt** : protection de la branche principale, alertes Dependabot, secret scanning, push protection.
 
-Le dépôt reçoit une **note de A à F**. Le check **échoue en cas de problème critique**, ce qui bloque la fusion d'une PR si la branche est protégée. Des **issues** sont ouvertes pour chaque nouveau problème.
+Le dépôt reçoit une **note de A à F**. Le check **échoue en cas de problème critique**, ce qui bloque la fusion d'une PR si la branche est protégée. Des **issues** sont ouvertes pour chaque nouveau problème et **fermées automatiquement** quand il disparaît. Avec un jeton optionnel, Secu-Echo contrôle aussi les **réglages du dépôt** et ouvre des **PR de correction** (workflows, dépendances).
 
 > 🔒 **Secu-Echo n'affiche jamais la valeur d'un secret.** Seuls le type, le fichier, la ligne et le commit apparaissent. Pour un problème sensible, l'issue publique ne contient aucun détail : elle renvoie seulement au rapport.
 
@@ -36,6 +37,8 @@ Le dépôt reçoit une **note de A à F**. Le check **échoue en cas de problèm
            with:
              fetch-depth: 0 # nécessaire pour analyser l'historique git
          - uses: Prim-Spowa/Secu-Echo@<SHA-du-commit> # main
+           with:
+             admin-token: ${{ secrets.SECU_ECHO_TOKEN }} # optionnel, voir plus bas
    ```
 
    Remplacez `<SHA-du-commit>` par le SHA complet (40 caractères) du commit de Secu-Echo à utiliser. Un tag comme `@main` fonctionne aussi, mais Secu-Echo vous recommandera alors lui-même de l'épingler.
@@ -63,7 +66,16 @@ Les dépôts archivés, les forks, les dépôts déjà équipés et ceux qui ont
 - **Résumé de l'exécution** (onglet *Actions*) : note, nombre de problèmes par gravité, tableau détaillé avec une recommandation pour chacun.
 - **Journal du job** : même rapport, dans le groupe repliable « Rapport Secu-Echo » (lisible avec `gh run view --log`).
 - **Artefact `secu-echo-report`** : `report.md` et `report.json`.
-- **Issues** (label `secu-echo`) : uniquement lors d'un push sur la branche par défaut, jamais sur une PR. Elles sont dédoublonnées d'une analyse à l'autre, avec 20 nouvelles issues au maximum par exécution.
+- **Issues** (label `secu-echo`) : uniquement lors d'un push sur la branche par défaut, jamais sur une PR.
+  - Elles sont dédoublonnées d'une analyse à l'autre, avec 20 nouvelles issues au maximum par exécution.
+  - Pour les dépendances, il y a **une issue par paquet** : elle liste toutes ses failles et donne la version qui les corrige toutes.
+  - Une issue est **fermée automatiquement** quand le problème disparaît, ou quand il est ignoré dans `.secu-echo.yml`.
+  - Deux exceptions : une issue de **secret** n'est jamais fermée automatiquement (il faut d'abord révoquer le secret), et rien n'est fermé pour un contrôle qui est resté partiel.
+- **PR de correction** (avec `admin-token`, push sur la branche par défaut) :
+  - une PR `secu-echo/fix-workflows` qui épingle les actions par SHA et remplace les permissions trop larges ou absentes par `contents: read` ;
+  - une PR `secu-echo/fix-dep-<paquet>` par dépendance directe vulnérable, 5 au maximum par analyse.
+
+  Elles ne sont jamais fusionnées automatiquement. Il n'y a jamais de PR pour un secret, qu'il faut révoquer, ni pour une dépendance transitive.
 - **Sorties** de l'action : `grade` (A à F) et `findings-count`.
 
 ### Note de sécurité
@@ -91,6 +103,19 @@ Sont **critiques**, notamment, un secret exposé et une dépendance avec une fai
 | `resolve-maven` | `true` | Lancer `mvn dependency:list` pour obtenir les vraies versions Maven (voir *Limites*) |
 | `config-path` | `.secu-echo.yml` | Fichier de configuration du dépôt |
 | `token` | `github.token` | Jeton utilisé pour les issues |
+| `admin-token` | *(vide)* | Jeton personnel optionnel, voir ci-dessous |
+| `check-settings` | `true` | Contrôler les réglages du dépôt |
+| `fix-prs` | `true` | Ouvrir des PR de correction (nécessite `admin-token`) |
+
+### Jeton optionnel `admin-token`
+
+Le `GITHUB_TOKEN` fourni par défaut ne peut ni lire certains réglages, comme la protection de branche ou les alertes Dependabot, ni modifier les fichiers `.github/workflows/`. De plus, une PR qu'il ouvre ne déclenche pas la CI.
+
+Pour activer le contrôle complet des réglages et les PR de correction :
+1. Créez un jeton personnel : *fine-grained*, avec *Administration : read*, *Contents : write*, *Pull requests : write* et *Workflows : write*, ou un jeton *classic* avec les scopes `repo` et `workflow`.
+2. Enregistrez-le dans le secret `SECU_ECHO_TOKEN` du dépôt.
+
+Sans ce jeton, le rapport indique clairement ce qui n'a pas été vérifié.
 
 ### Fichier `.secu-echo.yml` (optionnel)
 
@@ -120,7 +145,8 @@ Les règles sont des fichiers YAML du dossier [`rules/`](rules/), un par règle,
 | Secrets | AWS, GitHub, Google API, Stripe, Slack, clé privée, JWT, URL de base de données avec mot de passe, mot de passe Spring en clair, affectation générique de secret, fichier `.env` versionné |
 | SAST TypeScript/JavaScript | `bypassSecurityTrust*`, `innerHTML` / `document.write`, `eval` / `new Function`, commande système concaténée, TLS désactivé, MD5/SHA-1 |
 | SAST Java | injection SQL, commande système concaténée, CSRF désactivé, certificats acceptés sans vérification, MD5/SHA-1 / `NoOpPasswordEncoder` |
-| Workflows | `permissions: write-all`, permissions absentes, action non épinglée par SHA |
+| Workflows | `permissions: write-all`, permissions absentes, action non épinglée par SHA, `pull_request_target` + checkout de la PR, injection d'expressions non fiables |
+| Réglages | branche principale non protégée, alertes Dependabot, secret scanning, push protection désactivés |
 | Dépendances | failles connues OSV.dev (npm : `package-lock.json` ; Maven : `pom.xml`) |
 
 Exemple de règle :
@@ -133,7 +159,7 @@ title: Clé d'accès AWS exposée
 files: ['**/*']         # optionnel
 excludeFiles: []        # optionnel
 detector:
-  type: regex           # regex | filename | workflow-permissions | action-pinning
+  type: regex           # regex | filename | workflow-permissions | action-pinning | workflow-pr-target | workflow-expression-injection
   pattern: '\b(?<secret>(?:AKIA|ASIA)[A-Z0-9]{16})\b'
   allow: ['EXAMPLE']    # faux positifs connus
 recommendation: Désactivez la clé dans la console AWS…
@@ -155,6 +181,12 @@ Le groupe nommé `secret` désigne la valeur à masquer. Le marqueur `«»` coup
 - **OSV.dev injoignable** : le contrôle des dépendances est marqué « partiel » et le reste de l'analyse continue.
 
 ---
+
+## Veille et nouvelles règles
+
+Chaque mardi :
+- le matin, une tâche planifiée publie la veille sécurité de la semaine dans `data/veille/` ;
+- l'après-midi, une seconde tâche en tire au plus 3 règles, chacune avec ses tests, et les propose dans une **PR `veille-regles/AAAA-MM-JJ`** à relire.
 
 ## Développement
 

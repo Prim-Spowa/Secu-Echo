@@ -1,6 +1,6 @@
 # 06 — Documentation : Secu-Echo (MVP)
 
-> Version livrée : MVP du 30/11/2026, branche `main`.
+> Versions livrées : MVP et lot 2, le 30/11/2026, branche `main`. Le lot 2 est décrit dans la partie 3.
 > Sources : `02-cahier-des-charges.md`, `03-user-stories.md`, `04-stories-techniques.md`, le code et la démonstration sur Voxtrait (PR #41).
 > Le [README](../README.md) contient l'installation pas à pas, la configuration et le format des règles. Ce document ne le répète pas : il le complète.
 
@@ -208,3 +208,49 @@ npm run build         # régénère dist/ : à commiter
 | US-19 | TS-11 | `src/github/issues.ts` |
 | US-21 | TS-03 | `src/rules/`, `tests/rules.test.ts` |
 | US-27 | TS-13 | `README.md` |
+
+
+---
+
+# Partie 3 — Lot 2 (30/11/2026)
+
+## Ce qui change pour l'utilisateur
+
+| Fonction | Comportement | Condition |
+|---|---|---|
+| Issues de dépendances regroupées | Une issue par `paquet@version` : toutes ses failles et la version qui les corrige toutes | Toujours |
+| Fermeture automatique | Une issue est fermée quand le problème disparaît, avec la mention « ignoré » s'il est passé dans `.secu-echo.yml` | Push sur la branche par défaut |
+| Garde-fous de fermeture | Jamais pour un **secret**, qui reste compromis tant qu'il n'est pas révoqué ; jamais pour une famille dont le contrôle est **partiel** | — |
+| Nouvelles règles de workflows | `SE-WF-PR-TARGET-CHECKOUT` (critique), `SE-WF-EXPRESSION-INJECTION` (élevé) | Toujours |
+| Réglages du dépôt | Règles de branche (rulesets) toujours lues ; protection classique, Dependabot, secret scanning et push protection lus avec le jeton | `check-settings` |
+| PR de correction | Une PR workflows et une PR par dépendance directe (5 au maximum) | `admin-token` + push sur la branche par défaut |
+| Veille → règles | Chaque mardi à 13 h 54, une PR de règles et une ligne « Secu-Echo » dans la section Sécurité du Dojo | Tâche planifiée |
+
+### FAQ du lot 2
+
+**Pourquoi ne pas avoir reçu de PR de correction ?**
+Il faut le secret `SECU_ECHO_TOKEN`, transmis via `admin-token`. Le résumé de l'analyse l'indique dans la section « Corrections automatiques ». Les PR ne sont ouvertes que lors d'un push sur la branche par défaut.
+
+**Une PR de montée de version touche une version majeure (par exemple `next` 14 → 15).**
+La PR le signale par « ⚠️ Changement de version majeure ». Relisez les notes de version avant de fusionner. Si `npm install` échoue, à cause d'un conflit de dépendances pair par exemple, aucune PR n'est ouverte et la raison est donnée dans le résumé.
+
+**J'ai révoqué un secret : l'issue reste ouverte.**
+C'est voulu. Fermez-la vous-même : Secu-Echo ne peut pas savoir que la révocation a été faite.
+
+## Documentation technique du lot 2
+
+| Module | Rôle |
+|---|---|
+| `src/github/issues.ts` | `toIssueUnits` regroupe les problèmes. Le marqueur caché `fingerprint=… family=…` permet la fermeture ; les issues de la version MVP, sans famille, sont reconnues à leur contenu. |
+| `src/scanners/settings.ts` | `SettingsApi`, avec un adaptateur fondé sur `octokit.request`. Sans jeton administrateur, la protection classique n'est pas lue, car l'API peut répondre 404 même pour une branche protégée. |
+| `src/github/fixes.ts` | `planWorkflowFixes` (modifications ligne par ligne, du bas vers le haut), `planDependencyFixes`, `bumpPomVersion`, `dependencyChanges` (npm `--package-lock-only --ignore-scripts`, fichiers restaurés ensuite), `openFixPullRequests`. |
+| `src/rules/engine.ts` | Détecteurs `workflow-pr-target` et `workflow-expression-injection`. La ligne exacte est calculée depuis la position dans le fichier YAML. |
+| `PartialCheck.family` | Relie un contrôle partiel à une famille, pour bloquer les fermetures automatiques de cette famille. |
+
+**Points de vigilance**
+- **Dépendances corrigées :** seules les dépendances directes le sont. Pour une dépendance transitive, comme `tinypool` sur Voxtrait, la PR n'est pas possible et le résumé l'explique.
+- **Monorepo :** si une même dépendance est vulnérable dans plusieurs lockfiles, la branche de correction est commune et seule la première PR est ouverte.
+- **Fichiers de workflows :** ils ne peuvent être modifiés qu'avec un jeton qui a le droit `workflow`. Le `GITHUB_TOKEN` est toujours refusé par GitHub.
+- **Tâche planifiée du mardi :** elle ne modifie que `rules/` et dépend de `data/latest.json`, écrit le matin. Si la veille du matin échoue, elle n'invente rien et le notifie.
+
+**Non vérifié en réel :** les PR de correction et le contrôle complet des réglages, faute de jeton `SECU_ECHO_TOKEN` configuré. Ils sont couverts par 16 tests avec l'API simulée. La fermeture automatique et le regroupement des issues ont été vérifiés en réel sur Secu-Echo (issues n° 1 à 3 fermées, n° 4 à 6 créées).

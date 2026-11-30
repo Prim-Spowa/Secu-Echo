@@ -1,6 +1,6 @@
 # Secu-Echo
 
-**Étape en cours :** 7 — **MVP livré** le 30/11/2026. Lot 2 en cours.
+**Étape en cours :** 7 — **Livré** : MVP + lot 2 le 30/11/2026. Reste : stories « Could » (US-24 PR .gitignore, US-28 guide de contribution, US-29 rapport HTML).
 
 ## Synthèse de départ (étape 0)
 
@@ -41,9 +41,10 @@
 
 ## Prochaines actions
 
-- Démo réelle faite sur Voxtrait (PR #41) : décider de fusionner ou non la PR (voir l'avertissement sur les issues).
-- Étape 6 : documentation (`docs/06-documentation.md`).
-- Lot 2 : US-09, 10, 15, 20, 22, 23, 25, 26.
+- Ali : créer le secret `SECU_ECHO_TOKEN` (jeton personnel) sur les dépôts où il veut les PR de correction et le contrôle complet des réglages.
+- Ali : décider de fusionner la PR #41 de Voxtrait (issues regroupées désormais : environ 10 issues au lieu de 52).
+- Première exécution de la tâche « Veille sécurité → règles Secu-Echo (mardi) » : 01/12/2026 à 13 h 54.
+- Ensuite : stories Could, tags de version (v1.x) pour faciliter les mises à jour.
 
 ## Avancement du développement
 
@@ -76,3 +77,17 @@ Tests : 147, couverture 94 %. CI verte.
   - 3 faibles.
 - **Constat pour le lot 2 :** une issue par faille donne trop d'issues. Il faut regrouper par paquet (une issue par dépendance, avec toutes ses failles).
 - **Ajout :** le rapport est aussi affiché dans le journal de l'action.
+
+## Lot 2 (30/11/2026)
+
+| Story | État |
+|---|---|
+| TS-14 Issues regroupées par dépendance | ✅ vérifié en réel (Secu-Echo n° 4 à 6) |
+| TS-15 Fermeture automatique | ✅ vérifié en réel (Secu-Echo n° 1 à 3 fermées) |
+| TS-16 `pull_request_target` et injection d'expressions | ✅ |
+| TS-17 Réglages du dépôt | ✅ mode partiel vérifié en réel ; mode complet testé avec l'API simulée |
+| TS-18 PR de correction des workflows | ✅ testé avec l'API simulée (jeton requis pour le réel) |
+| TS-19 PR de montée de version | ✅ testé avec l'API simulée (jeton requis pour le réel) |
+| TS-20 Tâche planifiée du mardi 13 h 54 | ✅ créée (`trig_01P1FzwLidVQuXJFA7yF5eXU`), s'appuie sur la « Veille du mardi » de 7 h 17 |
+
+Tests : 174, couverture 93 %. Règles : 27.

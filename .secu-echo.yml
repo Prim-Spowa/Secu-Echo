@@ -5,3 +5,5 @@ exclude:
   - "rules/**"
   - "tests/**"
   - "docs/**"
+  # Données de veille publiées chaque mardi (textes de sources publiques, pas du code).
+  - "data/**"

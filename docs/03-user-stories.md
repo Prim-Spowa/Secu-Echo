@@ -1,7 +1,7 @@
 # 03 — User stories : Secu-Echo
 
 > Source : `docs/02-cahier-des-charges.md` (validé le 30/11/2026).
-> Statut : **à valider** (stories et périmètre MVP).
+> Statut : MVP livré le 30/11/2026 ; **lot 2 livré le 30/11/2026** (US-09, 10, 15, 20, 22, 23, 25, 26).
 
 **Rôles**
 - **Propriétaire** : la personne qui possède les dépôts contrôlés (Ali, ou tout utilisateur open source).
@@ -530,14 +530,14 @@ Dépendances : US-17.
 | US-19 | Issues sans détail sensible | Should | ✅ |
 | US-11 | SAST TypeScript | Should | ✅ |
 | US-12 | SAST Java | Should | ✅ |
-| US-15 | Workflows — déclencheurs et expressions | Should | Lot 2 |
-| US-09 | Réglages sans jeton (partiel) | Should | Lot 2 |
-| US-10 | Réglages avec jeton | Should | Lot 2 |
-| US-20 | Fermeture auto des issues | Should | Lot 2 |
-| US-22 | PR correction workflows | Should | Lot 2 |
-| US-23 | PR montée de version | Should | Lot 2 |
-| US-25 | Veille hebdo + PR de règles | Should | Lot 2 |
-| US-26 | Résumé dans le Dojo quotidien | Should | Lot 2 |
+| US-15 | Workflows — déclencheurs et expressions | Should | ✅ Lot 2 |
+| US-09 | Réglages sans jeton (partiel) | Should | ✅ Lot 2 |
+| US-10 | Réglages avec jeton | Should | ✅ Lot 2 |
+| US-20 | Fermeture auto des issues | Should | ✅ Lot 2 |
+| US-22 | PR correction workflows | Should | ✅ Lot 2 |
+| US-23 | PR montée de version | Should | ✅ Lot 2 |
+| US-25 | Veille hebdo + PR de règles | Should | ✅ Lot 2 |
+| US-26 | Résumé dans le Dojo quotidien | Should | ✅ Lot 2 |
 | US-24 | PR `.gitignore` | Could | Plus tard |
 | US-28 | Guide de contribution | Could | Plus tard |
 | US-29 | Rapport HTML | Could | Plus tard |
