@@ -1,6 +1,6 @@
 # Secu-Echo
 
-**Étape en cours :** 5 — Développement terminé, démonstration du MVP en attente de validation
+**Étape en cours :** 7 — **MVP livré** le 30/11/2026. Lot 2 en cours.
 
 ## Synthèse de départ (étape 0)
 

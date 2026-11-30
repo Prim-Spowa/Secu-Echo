@@ -61,6 +61,7 @@ Les dépôts archivés, les forks, les dépôts déjà équipés et ceux qui ont
 ## Résultat d'une analyse
 
 - **Résumé de l'exécution** (onglet *Actions*) : note, nombre de problèmes par gravité, tableau détaillé avec une recommandation pour chacun.
+- **Journal du job** : même rapport, dans le groupe repliable « Rapport Secu-Echo » (lisible avec `gh run view --log`).
 - **Artefact `secu-echo-report`** : `report.md` et `report.json`.
 - **Issues** (label `secu-echo`) : uniquement lors d'un push sur la branche par défaut, jamais sur une PR. Elles sont dédoublonnées d'une analyse à l'autre, avec 20 nouvelles issues au maximum par exécution.
 - **Sorties** de l'action : `grade` (A à F) et `findings-count`.
@@ -168,6 +169,11 @@ npm run build       # régénère dist/ — à commiter : une action JavaScript 
 Structure : `src/analyze.ts` (cœur de l'analyse), `src/scanners/` (secrets, historique, dépendances, code), `src/rules/` (moteur de règles), `src/report/` (note et rapport), `src/github/` (issues, cache de l'historique), `src/cli/` (installation), `rules/` (règles YAML).
 
 La CI de ce dépôt lance les tests, vérifie que `dist/` est à jour, puis **Secu-Echo s'analyse lui-même**.
+
+## Documentation
+
+- [Guide utilisateur et documentation technique](docs/06-documentation.md)
+- Pipeline du projet : [besoin](docs/01-besoin.md) → [cahier des charges](docs/02-cahier-des-charges.md) → [user stories](docs/03-user-stories.md) → [stories techniques](docs/04-stories-techniques.md)
 
 ## Licence
 
