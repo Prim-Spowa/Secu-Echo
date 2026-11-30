@@ -41,11 +41,23 @@ const ActionPinningDetector = z.object({
   type: z.literal('action-pinning'),
 });
 
+/** `pull_request_target` combiné à un checkout du code de la PR. */
+const PrTargetDetector = z.object({
+  type: z.literal('workflow-pr-target'),
+});
+
+/** Expression non fiable (`${{ github.event.… }}`) injectée dans un script. */
+const ExpressionInjectionDetector = z.object({
+  type: z.literal('workflow-expression-injection'),
+});
+
 export const DetectorSchema = z.discriminatedUnion('type', [
   RegexDetector,
   FilenameDetector,
   WorkflowPermissionsDetector,
   ActionPinningDetector,
+  PrTargetDetector,
+  ExpressionInjectionDetector,
 ]);
 
 export const RuleSchema = z

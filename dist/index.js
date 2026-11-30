@@ -164198,7 +164198,8 @@ var FAMILY_LABELS = {
   secret: "Secrets",
   dependency: "D\xE9pendances",
   sast: "Code (SAST)",
-  workflow: "Workflows GitHub Actions"
+  workflow: "Workflows GitHub Actions",
+  settings: "R\xE9glages du d\xE9p\xF4t"
 };
 function severityRank(s) {
   return SEVERITIES.indexOf(s);
@@ -164264,11 +164265,19 @@ var WorkflowPermissionsDetector = external_exports.object({
 var ActionPinningDetector = external_exports.object({
   type: external_exports.literal("action-pinning")
 });
+var PrTargetDetector = external_exports.object({
+  type: external_exports.literal("workflow-pr-target")
+});
+var ExpressionInjectionDetector = external_exports.object({
+  type: external_exports.literal("workflow-expression-injection")
+});
 var DetectorSchema = external_exports.discriminatedUnion("type", [
   RegexDetector,
   FilenameDetector,
   WorkflowPermissionsDetector,
-  ActionPinningDetector
+  ActionPinningDetector,
+  PrTargetDetector,
+  ExpressionInjectionDetector
 ]);
 var RuleSchema = external_exports.object({
   id: external_exports.string().regex(/^SE-[A-Z0-9-]+$/, "l'identifiant doit commencer par SE- (majuscules, chiffres, tirets)"),
@@ -164374,6 +164383,10 @@ function runDetector(rule, input2) {
       return workflowPermissions(rule, d.mode, input2);
     case "action-pinning":
       return actionPinning(rule, input2);
+    case "workflow-pr-target":
+      return prTarget(rule, input2);
+    case "workflow-expression-injection":
+      return expressionInjection(rule, input2);
   }
 }
 function scanFile(rules, input2) {
@@ -164469,6 +164482,68 @@ function actionPinning(rule, input2) {
     if ((0, import_yaml3.isSeq)(steps)) {
       for (const step of steps.items) if ((0, import_yaml3.isMap)(step)) check2(step.get("uses", true));
     }
+  }
+  return out;
+}
+function hasPrTarget(doc) {
+  const on = doc.get("on", true);
+  if ((0, import_yaml3.isScalar)(on)) return on.value === "pull_request_target";
+  if ((0, import_yaml3.isSeq)(on)) return on.items.some((i) => (0, import_yaml3.isScalar)(i) && i.value === "pull_request_target");
+  if ((0, import_yaml3.isMap)(on)) return on.has("pull_request_target");
+  return false;
+}
+function allSteps(doc) {
+  const jobs = doc.get("jobs", true);
+  if (!(0, import_yaml3.isMap)(jobs)) return [];
+  const out = [];
+  for (const pair of jobs.items) {
+    const steps = (0, import_yaml3.isMap)(pair.value) ? pair.value.get("steps", true) : void 0;
+    if ((0, import_yaml3.isSeq)(steps)) {
+      for (const st of steps.items) if ((0, import_yaml3.isMap)(st)) out.push(st);
+    }
+  }
+  return out;
+}
+var UNTRUSTED_HEAD = /github\.event\.pull_request\.head\.|github\.head_ref|refs\/pull\//;
+function prTarget(rule, input2) {
+  const parsed = parseWorkflow(input2);
+  if (!parsed || !hasPrTarget(parsed.doc)) return [];
+  const out = [];
+  for (const step of allSteps(parsed.doc)) {
+    const uses = step.get("uses");
+    const withMap = step.get("with", true);
+    const ref = (0, import_yaml3.isMap)(withMap) ? withMap.get("ref", true) : void 0;
+    if (typeof uses === "string" && uses.startsWith("actions/checkout") && (0, import_yaml3.isScalar)(ref) && UNTRUSTED_HEAD.test(String(ref.value))) {
+      out.push({ rule, file: input2.path, line: lineOf(ref, parsed.counter), context: `checkout:${String(ref.value)}` });
+    }
+    const run2 = step.get("run");
+    if (typeof run2 === "string" && /\b(?:gh\s+pr\s+checkout|git\s+(?:checkout|fetch|switch))\b/.test(run2) && UNTRUSTED_HEAD.test(run2)) {
+      out.push({ rule, file: input2.path, line: lineOf(step.get("run", true), parsed.counter), context: "run-checkout" });
+    }
+  }
+  return out;
+}
+var UNTRUSTED_EXPRESSION = new RegExp(
+  String.raw`\$\{\{\s*(?:github\.event\.(?:issue\.(?:title|body)|pull_request\.(?:title|body|head\.ref|head\.label|head\.repo\.default_branch)|comment\.body|review\.body|review_comment\.body|discussion\.(?:title|body)|pages\.[^}]*\.page_name|commits\.[^}]*\.(?:message|author\.(?:email|name))|head_commit\.(?:message|author\.(?:email|name))|workflow_run\.(?:head_branch|head_commit\.message|display_title))|github\.head_ref)\s*\}\}`,
+  "g"
+);
+function expressionInjection(rule, input2) {
+  const parsed = parseWorkflow(input2);
+  if (!parsed) return [];
+  const out = [];
+  const scan = (node2) => {
+    if (!(0, import_yaml3.isScalar)(node2) || typeof node2.value !== "string" || !node2.range) return;
+    const [start, end] = node2.range;
+    const raw = input2.content.slice(start, end);
+    for (const m of raw.matchAll(UNTRUSTED_EXPRESSION)) {
+      out.push({ rule, file: input2.path, line: parsed.counter.linePos(start + (m.index ?? 0)).line, context: m[0].replace(/\s+/g, "") });
+    }
+  };
+  for (const step of allSteps(parsed.doc)) {
+    scan(step.get("run", true));
+    const uses = step.get("uses");
+    const withMap = step.get("with", true);
+    if (typeof uses === "string" && uses.startsWith("actions/github-script") && (0, import_yaml3.isMap)(withMap)) scan(withMap.get("script", true));
   }
   return out;
 }
@@ -164840,7 +164915,8 @@ function toFinding2(pkg, ecosystem, v) {
     sensitive: isAtLeast(severity, "eleve"),
     recommendation: fixed ? `Mettez \xE0 jour ${pkg.name} vers la version ${fixed} ou plus r\xE9cente.` : `Aucune version corrig\xE9e n'est connue : remplacez ${pkg.name} ou limitez son exposition, et suivez l'avis ${v.id}.`,
     detail: parts.join(" \u2014 "),
-    fingerprint: fingerprint(ruleId, pkg.file, `${pkg.name}@${pkg.version}:${v.id}`)
+    fingerprint: fingerprint(ruleId, pkg.file, `${pkg.name}@${pkg.version}:${v.id}`),
+    package: { ecosystem, name: pkg.name, version: pkg.version, vulnId: v.id, fixed }
   };
 }
 async function scanDependencies(files, opts = {}) {
@@ -164851,6 +164927,7 @@ async function scanDependencies(files, opts = {}) {
   if (npm.approximate.length > 0) {
     partialChecks.push({
       check: "D\xE9pendances npm",
+      family: "dependency",
       reason: `pas de package-lock.json pour ${npm.approximate.join(", ")} : versions approximatives (borne basse des plages), d\xE9pendances transitives non v\xE9rifi\xE9es.`
     });
   }
@@ -164858,6 +164935,7 @@ async function scanDependencies(files, opts = {}) {
     const why = maven.errors.length > 0 ? ` (Maven a \xE9chou\xE9 : ${maven.errors.join(" ; ")})` : "";
     partialChecks.push({
       check: "D\xE9pendances Maven",
+      family: "dependency",
       reason: `versions lues directement dans ${maven.approximate.join(", ")}${why} : versions h\xE9rit\xE9es du parent et d\xE9pendances transitives non v\xE9rifi\xE9es.`
     });
   }
@@ -164885,7 +164963,7 @@ async function scanDependencies(files, opts = {}) {
     });
     return { findings, partialChecks, packagesChecked: entries.length };
   } catch (e) {
-    partialChecks.push({ check: "D\xE9pendances", reason: `${e.message} \u2014 contr\xF4le non effectu\xE9.` });
+    partialChecks.push({ check: "D\xE9pendances", family: "dependency", reason: `${e.message} \u2014 contr\xF4le non effectu\xE9.` });
     return { findings: [], partialChecks, packagesChecked: 0 };
   }
 }
@@ -165075,6 +165153,7 @@ async function analyze(opts) {
     if (await isShallow(opts.root)) {
       partialChecks.push({
         check: "Historique git",
+        family: "secret",
         reason: "clone superficiel : ajoutez \xAB fetch-depth: 0 \xBB \xE0 actions/checkout pour analyser tout l\u2019historique."
       });
     }
@@ -165090,7 +165169,7 @@ async function analyze(opts) {
       history.values.forEach((v) => secretValues.add(v));
       historyCompleted = true;
     } catch (e) {
-      partialChecks.push({ check: "Historique git", reason: `analyse impossible (${e.message}).` });
+      partialChecks.push({ check: "Historique git", family: "secret", reason: `analyse impossible (${e.message}).` });
     }
   }
   if (opts.dependencies !== false) {
@@ -165137,55 +165216,119 @@ async function saveHistoryState(stateDir, headSha, runId, cache) {
 
 // src/github/issues.ts
 var ISSUE_LABEL = "secu-echo";
-var MARK = /<!-- secu-echo:fingerprint=([0-9a-f]+) -->/;
+var MARK = /<!-- secu-echo:fingerprint=([0-9a-f]+)(?: family=([a-z]+))? -->/;
 var MAX_NEW_ISSUES = 20;
-function fingerprintComment(fp) {
-  return `<!-- secu-echo:fingerprint=${fp} -->`;
+function fingerprintComment(fp, family) {
+  return `<!-- secu-echo:fingerprint=${fp}${family ? ` family=${family}` : ""} -->`;
 }
-function extractFingerprint(body3) {
-  return body3 ? MARK.exec(body3)?.[1] : void 0;
+function extractMarker(body3) {
+  const m = body3 ? MARK.exec(body3) : null;
+  return m ? { fingerprint: m[1], family: m[2] } : void 0;
+}
+function toIssueUnits(findings) {
+  const units = [];
+  const groups = /* @__PURE__ */ new Map();
+  for (const f of sortFindings(findings)) {
+    if (f.family !== "dependency" || !f.package) {
+      units.push({ fingerprint: f.fingerprint, family: f.family, severity: f.severity, sensitive: f.sensitive, findings: [f] });
+      continue;
+    }
+    const key = `${f.file}\0${f.package.name}@${f.package.version}`;
+    let unit = groups.get(key);
+    if (!unit) {
+      unit = {
+        fingerprint: fingerprint("SE-DEP-GROUP", f.file, `${f.package.name}@${f.package.version}`),
+        family: "dependency",
+        severity: f.severity,
+        sensitive: false,
+        findings: []
+      };
+      groups.set(key, unit);
+      units.push(unit);
+    }
+    unit.findings.push(f);
+    if (severityRank(f.severity) < severityRank(unit.severity)) unit.severity = f.severity;
+    unit.sensitive ||= f.sensitive;
+  }
+  return units.sort((a, b) => severityRank(a.severity) - severityRank(b.severity));
 }
 var SECRET_PROCEDURE = `### Que faire ?
 1. **R\xE9voquez** le secret aupr\xE8s du service concern\xE9 : il doit \xEAtre consid\xE9r\xE9 comme compromis, m\xEAme s'il a \xE9t\xE9 supprim\xE9 du code.
 2. **G\xE9n\xE9rez** un nouveau secret et stockez-le dans un secret GitHub ou un coffre-fort, jamais dans le code.
-3. **Nettoyez l'historique** git si n\xE9cessaire (git filter-repo ou BFG), puis pr\xE9venez les personnes qui ont clon\xE9 le d\xE9p\xF4t.`;
-function issueContent(f, runUrl) {
+3. **Nettoyez l'historique** git si n\xE9cessaire (git filter-repo ou BFG), puis pr\xE9venez les personnes qui ont clon\xE9 le d\xE9p\xF4t.
+4. **Fermez cette issue** vous-m\xEAme une fois le secret r\xE9voqu\xE9 : Secu-Echo ne ferme jamais une issue de secret automatiquement.`;
+function highestFix(findings) {
+  const fixes = findings.map((f) => f.package?.fixed).filter((v) => !!v);
+  return fixes.sort((a, b) => a.localeCompare(b, void 0, { numeric: true })).at(-1);
+}
+function issueContent(unit, runUrl) {
   const footer = `
 
 ---
 <sub>Issue ouverte automatiquement par Secu-Echo.</sub>
-${fingerprintComment(f.fingerprint)}`;
-  if (f.sensitive) {
+${fingerprintComment(unit.fingerprint, unit.family)}`;
+  const first = unit.findings[0];
+  if (unit.sensitive) {
     const body4 = [
-      `Secu-Echo a d\xE9tect\xE9 un **probl\xE8me sensible** de gravit\xE9 **${SEVERITY_LABELS[f.severity].toLowerCase()}**.`,
+      `Secu-Echo a d\xE9tect\xE9 un **probl\xE8me sensible** de gravit\xE9 **${SEVERITY_LABELS[unit.severity].toLowerCase()}**.`,
       "",
       "Par s\xE9curit\xE9, ce d\xE9p\xF4t pouvant \xEAtre public, aucun d\xE9tail n'est donn\xE9 ici.",
       `\u{1F449} Consultez le rapport de l'ex\xE9cution : ${runUrl}`,
-      ...f.family === "secret" ? ["", SECRET_PROCEDURE] : []
+      ...unit.family === "secret" ? ["", SECRET_PROCEDURE] : []
     ].join("\n");
-    return { title: `Secu-Echo : probl\xE8me ${f.severity === "critique" ? "critique" : "sensible"} d\xE9tect\xE9`, body: body4 + footer };
+    return { title: `Secu-Echo : probl\xE8me ${unit.severity === "critique" ? "critique" : "sensible"} d\xE9tect\xE9`, body: body4 + footer };
   }
-  const location2 = f.line ? `${f.file}:${f.line}` : f.file;
+  if (unit.family === "dependency" && first.package) {
+    const pkg = first.package;
+    const fix = highestFix(unit.findings);
+    const body4 = [
+      `**Gravit\xE9 maximale :** ${SEVERITY_LABELS[unit.severity]}`,
+      `**D\xE9pendance :** \`${pkg.name}@${pkg.version}\` (${pkg.ecosystem}) dans \`${first.file}\``,
+      "",
+      `### Failles connues (${unit.findings.length})`,
+      ...unit.findings.map((f) => `- ${SEVERITY_LABELS[f.severity]} \u2014 ${f.detail ?? f.package?.vulnId}`),
+      "",
+      "### Recommandation",
+      fix ? `Mettez \xE0 jour \`${pkg.name}\` vers la version **${fix}** ou plus r\xE9cente (corrige toutes les failles list\xE9es).` : first.recommendation,
+      "",
+      `Rapport complet : ${runUrl}`
+    ].join("\n");
+    return { title: `Secu-Echo : d\xE9pendance vuln\xE9rable ${pkg.name}@${pkg.version}`, body: body4 + footer };
+  }
+  const location2 = first.line ? `${first.file}:${first.line}` : first.file;
   const body3 = [
-    `**Gravit\xE9 :** ${SEVERITY_LABELS[f.severity]}`,
-    `**R\xE8gle :** \`${f.ruleId}\``,
+    `**Gravit\xE9 :** ${SEVERITY_LABELS[first.severity]}`,
+    `**R\xE8gle :** \`${first.ruleId}\``,
     `**Emplacement :** \`${location2}\``,
-    ...f.detail ? [`**D\xE9tail :** ${f.detail}`] : [],
+    ...first.detail ? [`**D\xE9tail :** ${first.detail}`] : [],
     "",
     `### Recommandation`,
-    f.recommendation,
+    first.recommendation,
     "",
     `Rapport complet : ${runUrl}`
   ].join("\n");
-  return { title: `Secu-Echo : ${f.title}`, body: body3 + footer };
+  return { title: `Secu-Echo : ${first.title}`, body: body3 + footer };
 }
-async function syncIssues(api, findings, runUrl) {
-  const result = { created: [], alreadyOpen: 0, deferred: 0 };
-  if (findings.length === 0) return result;
-  await api.ensureLabel(ISSUE_LABEL);
-  const existing = new Set((await api.listOpenIssueBodies(ISSUE_LABEL)).map(extractFingerprint).filter(Boolean));
-  for (const f of sortFindings(findings)) {
-    if (existing.has(f.fingerprint)) {
+function legacyFamily(body3) {
+  if (body3.includes("SE-DEP-")) return "dependency";
+  if (body3.includes("R\xE9voquez") || body3.includes("probl\xE8me critique d\xE9tect\xE9") || body3.includes("probl\xE8me sensible")) return "secret";
+  return void 0;
+}
+async function syncIssues(api, findings, runUrl, opts = {}) {
+  const result = { created: [], alreadyOpen: 0, deferred: 0, closed: [] };
+  const units = toIssueUnits(findings);
+  const closeResolved = opts.closeResolved ?? true;
+  if (units.length === 0 && !closeResolved) return result;
+  const open3 = await api.listOpenIssues(ISSUE_LABEL);
+  if (units.length === 0 && open3.length === 0) return result;
+  const existing = /* @__PURE__ */ new Map();
+  for (const issue3 of open3) {
+    const m = extractMarker(issue3.body);
+    if (m) existing.set(m.fingerprint, issue3);
+  }
+  if (units.length > 0) await api.ensureLabel(ISSUE_LABEL);
+  for (const unit of units) {
+    if (existing.has(unit.fingerprint)) {
       result.alreadyOpen++;
       continue;
     }
@@ -165193,9 +165336,21 @@ async function syncIssues(api, findings, runUrl) {
       result.deferred++;
       continue;
     }
-    const { title, body: body3 } = issueContent(f, runUrl);
+    const { title, body: body3 } = issueContent(unit, runUrl);
     result.created.push(await api.createIssue(title, body3, [ISSUE_LABEL]));
-    existing.add(f.fingerprint);
+    existing.set(unit.fingerprint, { number: -1, body: body3 });
+  }
+  if (!closeResolved) return result;
+  const current = new Set(units.map((u) => u.fingerprint));
+  const ignored = new Set(toIssueUnits(opts.ignored ?? []).map((u) => u.fingerprint));
+  for (const issue3 of open3) {
+    const m = extractMarker(issue3.body);
+    if (!m || current.has(m.fingerprint)) continue;
+    const family = m.family ?? legacyFamily(issue3.body);
+    if (family === "secret" || family && opts.partialFamilies?.has(family)) continue;
+    const comment = ignored.has(m.fingerprint) ? `Ce probl\xE8me est d\xE9sormais **ignor\xE9** par la configuration \`.secu-echo.yml\` (justification visible dans le rapport) : ${runUrl}` : `\u2705 Ce probl\xE8me n'est plus d\xE9tect\xE9 par Secu-Echo : ${runUrl}`;
+    await api.closeIssue(issue3.number, comment);
+    result.closed.push(issue3.number);
   }
   return result;
 }
@@ -165208,18 +165363,22 @@ function octokitIssuesApi(octokit, owner, repo) {
         await octokit.rest.issues.createLabel({ owner, repo, name, color: "b60205", description: "Probl\xE8me d\xE9tect\xE9 par Secu-Echo" });
       }
     },
-    async listOpenIssueBodies(label) {
-      const bodies = [];
+    async listOpenIssues(label) {
+      const issues = [];
       for (let page = 1; page <= 20; page++) {
         const { data } = await octokit.rest.issues.listForRepo({ owner, repo, labels: label, state: "open", per_page: 100, page });
-        bodies.push(...data.filter((i) => !i.pull_request).map((i) => i.body ?? ""));
+        issues.push(...data.filter((i) => !i.pull_request).map((i) => ({ number: i.number, body: i.body ?? "" })));
         if (data.length < 100) break;
       }
-      return bodies;
+      return issues;
     },
     async createIssue(title, body3, labels) {
       const { data } = await octokit.rest.issues.create({ owner, repo, title, body: body3, labels });
       return data.number;
+    },
+    async closeIssue(number4, comment) {
+      await octokit.rest.issues.createComment({ owner, repo, issue_number: number4, body: comment });
+      await octokit.rest.issues.update({ owner, repo, issue_number: number4, state: "closed", state_reason: "completed" });
     }
   };
 }
@@ -165375,11 +165534,17 @@ async function run() {
     }
     const defaultBranch = context5.payload.repository?.default_branch;
     const issuesEnabled = (getInput("create-issues") || "true").trim().toLowerCase() !== "false";
-    if (shouldCreateIssues(context5.eventName, context5.ref, defaultBranch, issuesEnabled) && report.findings.length > 0) {
+    if (shouldCreateIssues(context5.eventName, context5.ref, defaultBranch, issuesEnabled)) {
       try {
         const octokit = getOctokit(getInput("token"));
-        const res = await syncIssues(octokitIssuesApi(octokit, context5.repo.owner, context5.repo.repo), report.findings, runUrl);
-        info(`Issues : ${res.created.length} cr\xE9\xE9e(s), ${res.alreadyOpen} d\xE9j\xE0 ouverte(s), ${res.deferred} report\xE9e(s).`);
+        const partialFamilies = new Set(report.partialChecks.flatMap((p) => p.family ? [p.family] : []));
+        const res = await syncIssues(octokitIssuesApi(octokit, context5.repo.owner, context5.repo.repo), report.findings, runUrl, {
+          ignored: report.ignored.map((i) => i.finding),
+          partialFamilies
+        });
+        info(
+          `Issues : ${res.created.length} cr\xE9\xE9e(s), ${res.alreadyOpen} d\xE9j\xE0 ouverte(s), ${res.deferred} report\xE9e(s), ${res.closed.length} ferm\xE9e(s).`
+        );
       } catch (e) {
         warning(`Issues non cr\xE9\xE9es (v\xE9rifiez \xAB permissions: issues: write \xBB) : ${e.message}`);
       }

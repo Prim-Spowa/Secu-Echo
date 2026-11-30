@@ -50,6 +50,7 @@ function toFinding(pkg: DeclaredPackage, ecosystem: Ecosystem, v: OsvVulnerabili
       : `Aucune version corrigée n'est connue : remplacez ${pkg.name} ou limitez son exposition, et suivez l'avis ${v.id}.`,
     detail: parts.join(' — '),
     fingerprint: fingerprint(ruleId, pkg.file, `${pkg.name}@${pkg.version}:${v.id}`),
+    package: { ecosystem, name: pkg.name, version: pkg.version, vulnId: v.id, fixed },
   };
 }
 
@@ -62,6 +63,7 @@ export async function scanDependencies(files: FileInput[], opts: DependencyScanO
   if (npm.approximate.length > 0) {
     partialChecks.push({
       check: 'Dépendances npm',
+      family: 'dependency',
       reason: `pas de package-lock.json pour ${npm.approximate.join(', ')} : versions approximatives (borne basse des plages), dépendances transitives non vérifiées.`,
     });
   }
@@ -69,6 +71,7 @@ export async function scanDependencies(files: FileInput[], opts: DependencyScanO
     const why = maven.errors.length > 0 ? ` (Maven a échoué : ${maven.errors.join(' ; ')})` : '';
     partialChecks.push({
       check: 'Dépendances Maven',
+      family: 'dependency',
       reason: `versions lues directement dans ${maven.approximate.join(', ')}${why} : versions héritées du parent et dépendances transitives non vérifiées.`,
     });
   }
@@ -99,7 +102,7 @@ export async function scanDependencies(files: FileInput[], opts: DependencyScanO
     });
     return { findings, partialChecks, packagesChecked: entries.length };
   } catch (e) {
-    partialChecks.push({ check: 'Dépendances', reason: `${(e as Error).message} — contrôle non effectué.` });
+    partialChecks.push({ check: 'Dépendances', family: 'dependency', reason: `${(e as Error).message} — contrôle non effectué.` });
     return { findings: [], partialChecks, packagesChecked: 0 };
   }
 }

@@ -276,3 +276,22 @@ Ordre de développement : **une tranche verticale d'abord** (secrets → rapport
 - **Nouvelle entrée `resolve-maven`** (par défaut `true`) : permet de ne pas exécuter Maven sur un dépôt.
 - **Limite de 20 nouvelles issues par exécution**, pour ne pas inonder un dépôt au premier passage.
 - **Le marqueur `«»` s'applique aussi aux exemples négatifs** : la push protection de GitHub a bloqué une clé de test Stripe.
+
+---
+
+## 7. Lot 2 — stories techniques (30/11/2026)
+
+> Lancé à la demande d'Ali après la livraison du MVP (« go et après fais le lot 2 »).
+> Nouvelle entrée commune : **`admin-token`**, un jeton personnel optionnel stocké en secret du dépôt. Il est nécessaire pour lire les réglages protégés et pour modifier `.github/workflows/` : le `GITHUB_TOKEN` ne peut jamais écrire dans ce dossier. Sans ce jeton, les fonctions concernées sont marquées « partielles » dans le rapport.
+
+| TS | Couvre | Résumé | Est. |
+|---|---|---|---|
+| TS-14 | US-19 (amélioration issue de la démo Voxtrait) | **Issues de dépendances regroupées par paquet** : une issue par `paquet@version`, qui liste toutes ses failles, avec la gravité maximale. Le rapport garde le détail faille par faille. | 0,5 j |
+| TS-15 | US-20 | **Fermeture automatique** sur un push vers la branche par défaut : chaque issue Secu-Echo ouverte dont l'empreinte n'est plus détectée est fermée avec un commentaire. **Garde-fous** : jamais pour un secret, qui doit être révoqué puis fermé à la main (et l'analyse incrémentale de l'historique ne le revoit pas) ; jamais pour une famille dont le contrôle est partiel ; jamais pour un problème ignoré par la configuration, qui est fermé avec la mention « ignoré ». La famille est enregistrée dans le marqueur caché de l'issue. | 0,5 j |
+| TS-16 | US-15 | Deux nouveaux détecteurs : `workflow-pr-target` (`pull_request_target` combiné à un checkout du code de la PR, **critique**) et `workflow-expression-injection` (`${{ github.event.… }}` non fiable dans `run:` ou dans `script:` de github-script, **élevé**, sensible). | 0,5 j |
+| TS-17 | US-09, US-10 | **Scanner des réglages du dépôt** (famille `settings`), via l'API GitHub. Sans `admin-token` : règles de branche (rulesets) lisibles en lecture, et le reste marqué partiel. Avec `admin-token` : protection classique de branche (élevé), alertes Dependabot (moyen), secret scanning (moyen) et push protection (moyen) si l'API les expose. | 1 j |
+| TS-18 | US-22 | **PR de correction des workflows**, branche `secu-echo/fix-workflows`, une PR pour tous les workflows : épinglage par SHA (le tag est résolu via l'API, la version est gardée en commentaire), `write-all` remplacé et permissions absentes complétées par `contents: read`. Le corps de la PR demande de vérifier les permissions nécessaires. Nécessite `admin-token`. | 1 j |
+| TS-19 | US-23 | **PR de montée de version**, une par dépendance directe, branche `secu-echo/fix-dep-<paquet>`. npm : `npm install <paquet>@<version> --package-lock-only --ignore-scripts`. Maven : remplacement de la version littérale ou de la propriété dans le pom. Les dépendances transitives ou gérées par un parent ne sont pas corrigées : le rapport le précise. Pas de doublon si la PR existe déjà. | 1 j |
+| TS-20 | US-25, US-26 | **Tâche planifiée « Veille sécurité → règles Secu-Echo »**, le mardi après-midi. Elle lit `data/latest.json`, écrit le matin par la tâche existante « Veille du mardi », qui fait déjà la recherche et la section sécurité du Dojo. Elle propose des règles YAML avec leurs tests dans une PR sur Secu-Echo, puis ajoute un élément « Secu-Echo » (règles proposées et lien vers la PR) à la section sécurité du Dojo du jour, et envoie une notification. | 0,5 j |
+
+**Point d'attention commun** — pas de boucle : les issues, fermetures et PR ne sont produites que sur un **push vers la branche par défaut**, jamais sur une PR ni sur une branche `secu-echo/*`.

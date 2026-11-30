@@ -1,0 +1,46 @@
+id: SE-WF-EXPRESSION-INJECTION
+family: workflow
+severity: eleve
+sensitive: true
+title: Donnée non fiable injectée dans un script de workflow
+files: ['.github/workflows/*.yml', '.github/workflows/*.yaml']
+detector:
+  type: workflow-expression-injection
+recommendation: >-
+  Un titre d'issue, un corps de PR ou un nom de branche est choisi par n'importe qui : inséré
+  tel quel dans « run: », il peut exécuter des commandes. Passez la valeur par une variable
+  d'environnement (env: TITLE: ${{ github.event.issue.title }}) et utilisez "$TITLE" dans le script.
+tests:
+  positive:
+    - file: .github/workflows/triage.yml
+      content: |
+        on: issues
+        jobs:
+          triage:
+            runs-on: ubuntu-latest
+            steps:
+              - run: |
+                  echo "Nouvelle issue"
+                  echo "${{ github.event.issue.title }}"
+    - file: .github/workflows/script.yml
+      content: |
+        on: pull_request
+        jobs:
+          s:
+            runs-on: ubuntu-latest
+            steps:
+              - uses: actions/github-script@0123456789abcdef0123456789abcdef01234567
+                with:
+                  script: console.log("${{ github.head_ref }}")
+  negative:
+    - file: .github/workflows/triage.yml
+      content: |
+        on: issues
+        jobs:
+          triage:
+            runs-on: ubuntu-latest
+            steps:
+              - env:
+                  TITLE: ${{ github.event.issue.title }}
+                run: echo "$TITLE"
+              - run: echo "${{ github.sha }}"

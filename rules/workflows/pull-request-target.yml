@@ -1,0 +1,55 @@
+id: SE-WF-PR-TARGET-CHECKOUT
+family: workflow
+severity: critique
+sensitive: true
+title: pull_request_target exécute le code d'une PR externe
+files: ['.github/workflows/*.yml', '.github/workflows/*.yaml']
+detector:
+  type: workflow-pr-target
+recommendation: >-
+  Avec pull_request_target, le workflow a les droits et les secrets du dépôt : y récupérer
+  le code de la PR permet à n'importe qui d'exécuter du code avec ces droits. Utilisez
+  pull_request pour construire et tester le code de la PR, et réservez pull_request_target
+  aux actions qui n'exécutent pas ce code (étiquetage, commentaire).
+tests:
+  positive:
+    - file: .github/workflows/pr.yml
+      content: |
+        on: pull_request_target
+        jobs:
+          test:
+            runs-on: ubuntu-latest
+            steps:
+              - uses: actions/checkout@0123456789abcdef0123456789abcdef01234567
+                with:
+                  ref: ${{ github.event.pull_request.head.sha }}
+              - run: npm test
+    - file: .github/workflows/pr.yml
+      content: |
+        on:
+          pull_request_target:
+            types: [opened]
+        jobs:
+          test:
+            runs-on: ubuntu-latest
+            steps:
+              - run: gh pr checkout ${{ github.head_ref }}
+  negative:
+    - file: .github/workflows/pr.yml
+      content: |
+        on: pull_request_target
+        jobs:
+          label:
+            runs-on: ubuntu-latest
+            steps:
+              - uses: actions/labeler@0123456789abcdef0123456789abcdef01234567
+    - file: .github/workflows/pr.yml
+      content: |
+        on: pull_request
+        jobs:
+          test:
+            runs-on: ubuntu-latest
+            steps:
+              - uses: actions/checkout@0123456789abcdef0123456789abcdef01234567
+                with:
+                  ref: ${{ github.event.pull_request.head.sha }}

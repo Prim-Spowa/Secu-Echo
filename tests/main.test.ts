@@ -46,6 +46,8 @@ vi.mock('@actions/github', () => ({
         createLabel: async () => ({}),
         listForRepo: async () => ({ data: [] }),
         create: async () => ({ data: { number: ++state.issuesCreated } }),
+        createComment: async () => ({}),
+        update: async () => ({}),
       },
     },
   }),

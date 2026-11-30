@@ -71,3 +71,28 @@ describe('SAST', () => {
     expect(scanFile([byId('SE-SAST-TS-EVAL')], { path: 'a.js', content: line })).toEqual([]);
   });
 });
+
+describe('workflows dangereux (US-15)', () => {
+  it('rapporte la ligne exacte de l’expression injectée et du checkout de la PR', () => {
+    const wf = [
+      'on:',
+      '  pull_request_target:',
+      'jobs:',
+      '  t:',
+      '    runs-on: ubuntu-latest',
+      '    permissions:',
+      '      contents: read',
+      '    steps:',
+      '      - uses: actions/checkout@0123456789abcdef0123456789abcdef01234567',
+      '        with:',
+      '          ref: ${{ github.event.pull_request.head.sha }}',
+      '      - run: |',
+      '          echo début',
+      '          echo "${{ github.event.pull_request.title }}"',
+    ].join('\n');
+    const findings = scanCode(rules, [{ path: '.github/workflows/pr.yml', content: wf }]);
+    const byRule = Object.fromEntries(findings.map((f) => [f.ruleId, f]));
+    expect(byRule['SE-WF-PR-TARGET-CHECKOUT']).toMatchObject({ line: 11, severity: 'critique', sensitive: true });
+    expect(byRule['SE-WF-EXPRESSION-INJECTION']).toMatchObject({ line: 14, severity: 'eleve' });
+  });
+});

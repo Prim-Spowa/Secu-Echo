@@ -100,11 +100,17 @@ export async function run(): Promise<void> {
 
     const defaultBranch = (context.payload.repository as { default_branch?: string } | undefined)?.default_branch;
     const issuesEnabled = (core.getInput('create-issues') || 'true').trim().toLowerCase() !== 'false';
-    if (shouldCreateIssues(context.eventName, context.ref, defaultBranch, issuesEnabled) && report.findings.length > 0) {
+    if (shouldCreateIssues(context.eventName, context.ref, defaultBranch, issuesEnabled)) {
       try {
         const octokit = github.getOctokit(core.getInput('token')) as unknown as OctokitLike;
-        const res = await syncIssues(octokitIssuesApi(octokit, context.repo.owner, context.repo.repo), report.findings, runUrl);
-        core.info(`Issues : ${res.created.length} créée(s), ${res.alreadyOpen} déjà ouverte(s), ${res.deferred} reportée(s).`);
+        const partialFamilies = new Set(report.partialChecks.flatMap((p) => (p.family ? [p.family] : [])));
+        const res = await syncIssues(octokitIssuesApi(octokit, context.repo.owner, context.repo.repo), report.findings, runUrl, {
+          ignored: report.ignored.map((i) => i.finding),
+          partialFamilies,
+        });
+        core.info(
+          `Issues : ${res.created.length} créée(s), ${res.alreadyOpen} déjà ouverte(s), ${res.deferred} reportée(s), ${res.closed.length} fermée(s).`,
+        );
       } catch (e) {
         core.warning(`Issues non créées (vérifiez « permissions: issues: write ») : ${(e as Error).message}`);
       }

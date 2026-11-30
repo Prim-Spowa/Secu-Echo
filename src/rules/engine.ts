@@ -65,6 +65,10 @@ export function runDetector(rule: Rule, input: FileInput): RawMatch[] {
       return workflowPermissions(rule, d.mode, input);
     case 'action-pinning':
       return actionPinning(rule, input);
+    case 'workflow-pr-target':
+      return prTarget(rule, input);
+    case 'workflow-expression-injection':
+      return expressionInjection(rule, input);
   }
 }
 
@@ -178,6 +182,75 @@ function actionPinning(rule: Rule, input: FileInput): RawMatch[] {
     if (isSeq(steps)) {
       for (const step of steps.items) if (isMap(step)) check(step.get('uses', true));
     }
+  }
+  return out;
+}
+
+/** Le workflow est-il déclenché par `pull_request_target` ? */
+function hasPrTarget(doc: YAMLMap): boolean {
+  const on: unknown = doc.get('on', true);
+  if (isScalar(on)) return on.value === 'pull_request_target';
+  if (isSeq(on)) return on.items.some((i) => isScalar(i) && i.value === 'pull_request_target');
+  if (isMap(on)) return on.has('pull_request_target');
+  return false;
+}
+
+/** Steps de tous les jobs. */
+function allSteps(doc: YAMLMap): YAMLMap[] {
+  const jobs = doc.get('jobs', true);
+  if (!isMap(jobs)) return [];
+  const out: YAMLMap[] = [];
+  for (const pair of jobs.items) {
+    const steps = isMap(pair.value) ? pair.value.get('steps', true) : undefined;
+    if (isSeq(steps)) for (const st of steps.items) if (isMap(st)) out.push(st);
+  }
+  return out;
+}
+
+const UNTRUSTED_HEAD = /github\.event\.pull_request\.head\.|github\.head_ref|refs\/pull\//;
+
+function prTarget(rule: Rule, input: FileInput): RawMatch[] {
+  const parsed = parseWorkflow(input);
+  if (!parsed || !hasPrTarget(parsed.doc)) return [];
+  const out: RawMatch[] = [];
+  for (const step of allSteps(parsed.doc)) {
+    const uses = step.get('uses');
+    const withMap = step.get('with', true);
+    const ref = isMap(withMap) ? (withMap.get('ref', true) as Node | undefined) : undefined;
+    if (typeof uses === 'string' && uses.startsWith('actions/checkout') && isScalar(ref) && UNTRUSTED_HEAD.test(String(ref.value))) {
+      out.push({ rule, file: input.path, line: lineOf(ref, parsed.counter), context: `checkout:${String(ref.value)}` });
+    }
+    const run = step.get('run');
+    if (typeof run === 'string' && /\b(?:gh\s+pr\s+checkout|git\s+(?:checkout|fetch|switch))\b/.test(run) && UNTRUSTED_HEAD.test(run)) {
+      out.push({ rule, file: input.path, line: lineOf(step.get('run', true) as Node, parsed.counter), context: 'run-checkout' });
+    }
+  }
+  return out;
+}
+
+/** Contextes contrôlés par un tiers (titre d'issue, corps de PR, nom de branche…). */
+export const UNTRUSTED_EXPRESSION = new RegExp(
+  String.raw`\$\{\{\s*(?:github\.event\.(?:issue\.(?:title|body)|pull_request\.(?:title|body|head\.ref|head\.label|head\.repo\.default_branch)|comment\.body|review\.body|review_comment\.body|discussion\.(?:title|body)|pages\.[^}]*\.page_name|commits\.[^}]*\.(?:message|author\.(?:email|name))|head_commit\.(?:message|author\.(?:email|name))|workflow_run\.(?:head_branch|head_commit\.message|display_title))|github\.head_ref)\s*\}\}`,
+  'g',
+);
+
+function expressionInjection(rule: Rule, input: FileInput): RawMatch[] {
+  const parsed = parseWorkflow(input);
+  if (!parsed) return [];
+  const out: RawMatch[] = [];
+  const scan = (node: unknown) => {
+    if (!isScalar(node) || typeof node.value !== 'string' || !node.range) return;
+    const [start, end] = node.range;
+    const raw = input.content.slice(start, end);
+    for (const m of raw.matchAll(UNTRUSTED_EXPRESSION)) {
+      out.push({ rule, file: input.path, line: parsed.counter.linePos(start + (m.index ?? 0)).line, context: m[0].replace(/\s+/g, '') });
+    }
+  };
+  for (const step of allSteps(parsed.doc)) {
+    scan(step.get('run', true));
+    const uses = step.get('uses');
+    const withMap = step.get('with', true);
+    if (typeof uses === 'string' && uses.startsWith('actions/github-script') && isMap(withMap)) scan(withMap.get('script', true));
   }
   return out;
 }

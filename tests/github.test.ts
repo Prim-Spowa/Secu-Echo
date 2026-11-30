@@ -5,10 +5,12 @@ import { formatSummary, setup, workflowContent, type RepoInfo, type SetupApi } f
 import type { Finding } from '../src/findings.js';
 import {
   extractFingerprint,
+  extractMarker,
   issueContent,
   MAX_NEW_ISSUES,
   octokitIssuesApi,
   syncIssues,
+  toIssueUnits,
   type IssuesApi,
   type OctokitLike,
 } from '../src/github/issues.js';
@@ -40,59 +42,119 @@ const secret = finding({
   fingerprint: 'bbbb2222',
 });
 const RUN = 'https://github.com/o/r/actions/runs/42';
+const unit = (f: Finding) => toIssueUnits([f])[0]!;
+const dep = (vulnId: string, severity: Finding['severity'], fixed?: string, over: Partial<Finding> = {}): Finding =>
+  finding({
+    ruleId: 'SE-DEP-NPM-VULNERABLE',
+    family: 'dependency',
+    severity,
+    title: 'Dépendance vulnérable next@14.2.35',
+    file: 'package-lock.json',
+    line: undefined,
+    sensitive: severity === 'critique' || severity === 'eleve',
+    detail: `${vulnId} — faille`,
+    fingerprint: `fp-${vulnId}`,
+    package: { ecosystem: 'npm', name: 'next', version: '14.2.35', vulnId, fixed },
+    ...over,
+  });
 
-function fakeApi(existingBodies: string[] = []): IssuesApi & { created: Array<{ title: string; body: string }> } {
+function fakeApi(open: Array<{ number: number; body: string }> = []) {
   const created: Array<{ title: string; body: string }> = [];
-  return {
-    created,
+  const closed: Array<{ number: number; comment: string }> = [];
+  const api: IssuesApi = {
     ensureLabel: vi.fn(async () => {}),
-    listOpenIssueBodies: vi.fn(async () => existingBodies),
+    listOpenIssues: vi.fn(async () => open),
     createIssue: vi.fn(async (title: string, body: string) => {
       created.push({ title, body });
-      return created.length;
+      return 100 + created.length;
     }),
+    closeIssue: vi.fn(async (number: number, comment: string) => void closed.push({ number, comment })),
   };
+  return { api, created, closed };
 }
 
 describe('contenu des issues', () => {
   it('détaille un problème non sensible', () => {
-    const { title, body } = issueContent(finding(), RUN);
+    const { title, body } = issueContent(unit(finding()), RUN);
     expect(title).toBe('Secu-Echo : Action tierce non épinglée par SHA');
     expect(body).toContain('`.github/workflows/ci.yml:8`');
     expect(body).toContain('actions/checkout@v4');
-    expect(extractFingerprint(body)).toBe('aaaa1111');
+    expect(extractMarker(body)).toEqual({ fingerprint: 'aaaa1111', family: 'workflow' });
   });
 
   it("ne donne AUCUN détail pour un problème sensible, mais la procédure pour un secret", () => {
-    const { title, body } = issueContent(secret, RUN);
+    const { title, body } = issueContent(unit(secret), RUN);
     expect(title).toBe('Secu-Echo : problème critique détecté');
     for (const leak of ['aws', 'AWS', 'aws-prod', ':12', 'SE-SECRET', FAKE.aws]) {
       expect(`${title}\n${body}`).not.toContain(leak);
     }
     expect(body).toContain(RUN);
     expect(body).toContain('Révoquez');
-    const sast = issueContent(finding({ family: 'sast', severity: 'eleve', sensitive: true }), RUN);
+    const sast = issueContent(unit(finding({ family: 'sast', severity: 'eleve', sensitive: true })), RUN);
     expect(sast.title).toBe('Secu-Echo : problème sensible détecté');
     expect(sast.body).not.toContain('Révoquez');
     expect(extractFingerprint(null)).toBeUndefined();
+    expect(extractFingerprint('<!-- secu-echo:fingerprint=abc123 -->')).toBe('abc123');
+  });
+
+  it('regroupe les failles d’une même dépendance en une issue (TS-14)', () => {
+    const units = toIssueUnits([dep('GHSA-a', 'moyen', '15.5.10'), dep('GHSA-b', 'faible', '15.5.28'), finding(), dep('GHSA-c', 'moyen', undefined, { package: { ecosystem: 'npm', name: 'vite', version: '5.4.21', vulnId: 'GHSA-c' }, fingerprint: 'v' })]);
+    expect(units).toHaveLength(3);
+    const next = units.find((u) => u.findings[0]?.package?.name === 'next')!;
+    expect(next.findings).toHaveLength(2);
+    expect(next.severity).toBe('moyen');
+    const { title, body } = issueContent(next, RUN);
+    expect(title).toBe('Secu-Echo : dépendance vulnérable next@14.2.35');
+    expect(body).toContain('Failles connues (2)');
+    expect(body).toContain('version **15.5.28**');
+    // Une faille grave rend tout le groupe sensible
+    const grave = toIssueUnits([dep('GHSA-a', 'moyen'), dep('GHSA-x', 'critique')])[0]!;
+    expect(grave).toMatchObject({ severity: 'critique', sensitive: true });
+    expect(issueContent(grave, RUN).body).not.toContain('next');
   });
 });
 
 describe('synchronisation des issues', () => {
   it('crée une issue par nouveau problème, sans doublon', async () => {
-    const api = fakeApi([issueContent(finding(), RUN).body, 'issue sans empreinte']);
+    const { api, created } = fakeApi([{ number: 1, body: issueContent(unit(finding()), RUN).body }, { number: 2, body: 'issue sans empreinte' }]);
     const res = await syncIssues(api, [finding(), secret, { ...secret }], RUN);
-    expect(res).toEqual({ created: [1], alreadyOpen: 2, deferred: 0 });
-    expect(api.created[0]?.title).toBe('Secu-Echo : problème critique détecté');
+    expect(res).toMatchObject({ created: [101], alreadyOpen: 2, deferred: 0, closed: [] });
+    expect(created[0]?.title).toBe('Secu-Echo : problème critique détecté');
     expect(api.ensureLabel).toHaveBeenCalledWith('secu-echo');
   });
 
-  it('limite le nombre d’issues par exécution et ne fait rien sans problème', async () => {
+  it('limite le nombre d’issues par exécution', async () => {
     const many = Array.from({ length: MAX_NEW_ISSUES + 3 }, (_, i) => finding({ fingerprint: `f${i}` }));
-    expect((await syncIssues(fakeApi(), many, RUN)).deferred).toBe(3);
-    const api = fakeApi();
-    await syncIssues(api, [], RUN);
-    expect(api.ensureLabel).not.toHaveBeenCalled();
+    expect((await syncIssues(fakeApi().api, many, RUN)).deferred).toBe(3);
+  });
+
+  it('ferme les issues résolues ou ignorées, jamais celles des secrets ni des contrôles partiels (TS-15)', async () => {
+    const body = (f: Finding) => issueContent(unit(f), RUN).body;
+    const resolved = finding({ fingerprint: 'e1' });
+    const nowIgnored = finding({ fingerprint: 'c1' });
+    const depPartial = dep('GHSA-z', 'moyen');
+    const legacySecret = '…Révoquez… <!-- secu-echo:fingerprint=a1d5ec -->';
+    const legacyDep = '`SE-DEP-NPM-VULNERABLE` <!-- secu-echo:fingerprint=a1dde9 -->';
+    const { api, closed } = fakeApi([
+      { number: 1, body: body(resolved) },
+      { number: 2, body: body(nowIgnored) },
+      { number: 3, body: body(secret) },
+      { number: 4, body: body(depPartial) },
+      { number: 5, body: legacySecret },
+      { number: 6, body: legacyDep },
+      { number: 7, body: body(finding()) },
+    ]);
+    const res = await syncIssues(api, [finding()], RUN, { ignored: [nowIgnored], partialFamilies: new Set(['dependency']) });
+    expect(res.closed).toEqual([1, 2]);
+    expect(closed[0]?.comment).toContain("n'est plus détecté");
+    expect(closed[1]?.comment).toContain('ignoré');
+    // Sans contrôle partiel, l'ancienne issue de dépendance (MVP) est fermée
+    const again = fakeApi([{ number: 6, body: legacyDep }]);
+    expect((await syncIssues(again.api, [], RUN)).closed).toEqual([6]);
+    // Fermeture désactivée
+    const off = fakeApi([{ number: 1, body: body(resolved) }]);
+    expect((await syncIssues(off.api, [], RUN, { closeResolved: false })).closed).toEqual([]);
+    expect(off.api.listOpenIssues).not.toHaveBeenCalled();
   });
 
   it("n'ouvre des issues que sur un push vers la branche par défaut", () => {
@@ -103,23 +165,31 @@ describe('synchronisation des issues', () => {
     expect(shouldCreateIssues('push', 'refs/heads/main', undefined, true)).toBe(false);
   });
 
-  it("l'adaptateur Octokit crée le label manquant, pagine et ignore les PR", async () => {
-    const page1 = Array.from({ length: 100 }, (_, i) => ({ body: `b${i}` }));
+  it("l'adaptateur Octokit crée le label manquant, pagine, ignore les PR et ferme avec commentaire", async () => {
+    const page1 = Array.from({ length: 100 }, (_, i) => ({ number: i, body: `b${i}` }));
     const octokit: OctokitLike = {
       rest: {
         issues: {
-          getLabel: vi.fn(async () => { throw Object.assign(new Error('Not Found'), { status: 404 }); }),
+          getLabel: vi.fn(async () => {
+            throw Object.assign(new Error('Not Found'), { status: 404 });
+          }),
           createLabel: vi.fn(async () => ({})),
-          listForRepo: vi.fn(async ({ page }) => ({ data: page === 1 ? page1 : [{ body: null }, { body: 'pr', pull_request: {} }] })),
+          listForRepo: vi.fn(async ({ page }) => ({
+            data: page === 1 ? page1 : [{ number: 200, body: null }, { number: 201, body: 'pr', pull_request: {} }],
+          })),
           create: vi.fn(async () => ({ data: { number: 7 } })),
+          createComment: vi.fn(async () => ({})),
+          update: vi.fn(async () => ({})),
         },
       },
     };
     const api = octokitIssuesApi(octokit, 'o', 'r');
     await api.ensureLabel('secu-echo');
     expect(octokit.rest.issues.createLabel).toHaveBeenCalled();
-    expect(await api.listOpenIssueBodies('secu-echo')).toHaveLength(101);
+    expect(await api.listOpenIssues('secu-echo')).toHaveLength(101);
     expect(await api.createIssue('t', 'b', ['secu-echo'])).toBe(7);
+    await api.closeIssue(7, 'fini');
+    expect(octokit.rest.issues.update).toHaveBeenCalledWith({ owner: 'o', repo: 'r', issue_number: 7, state: 'closed', state_reason: 'completed' });
   });
 });
 

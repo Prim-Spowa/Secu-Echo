@@ -73,6 +73,7 @@ export async function analyze(opts: AnalyzeOptions): Promise<AnalyzeResult> {
     if (await isShallow(opts.root)) {
       partialChecks.push({
         check: 'Historique git',
+        family: 'secret',
         reason: 'clone superficiel : ajoutez « fetch-depth: 0 » à actions/checkout pour analyser tout l’historique.',
       });
     }
@@ -88,7 +89,7 @@ export async function analyze(opts: AnalyzeOptions): Promise<AnalyzeResult> {
       history.values.forEach((v) => secretValues.add(v));
       historyCompleted = true;
     } catch (e) {
-      partialChecks.push({ check: 'Historique git', reason: `analyse impossible (${(e as Error).message}).` });
+      partialChecks.push({ check: 'Historique git', family: 'secret', reason: `analyse impossible (${(e as Error).message}).` });
     }
   }
 

@@ -20,13 +20,14 @@ export const SEVERITY_LABELS: Record<Severity, string> = {
 };
 
 /** Familles de contrôles. */
-export type Family = 'secret' | 'dependency' | 'sast' | 'workflow';
+export type Family = 'secret' | 'dependency' | 'sast' | 'workflow' | 'settings';
 
 export const FAMILY_LABELS: Record<Family, string> = {
   secret: 'Secrets',
   dependency: 'Dépendances',
   sast: 'Code (SAST)',
   workflow: 'Workflows GitHub Actions',
+  settings: 'Réglages du dépôt',
 };
 
 export interface Finding {
@@ -48,6 +49,8 @@ export interface Finding {
   detail?: string;
   /** Empreinte stable, indépendante du numéro de ligne. */
   fingerprint: string;
+  /** Dépendance concernée (famille `dependency`). */
+  package?: { ecosystem: 'npm' | 'Maven'; name: string; version: string; vulnId: string; fixed?: string };
 }
 
 /** Index numérique d'une gravité : 0 = critique. */
@@ -99,4 +102,6 @@ export function dedupe(findings: Finding[]): Finding[] {
 export interface PartialCheck {
   check: string;
   reason: string;
+  /** Famille concernée : ses issues ne sont jamais fermées automatiquement tant que le contrôle est partiel. */
+  family?: Family;
 }
