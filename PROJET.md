@@ -42,7 +42,7 @@
 ## Prochaines actions
 
 - Ali : créer le secret `SECU_ECHO_TOKEN` (jeton personnel) sur les dépôts où il veut les PR de correction et le contrôle complet des réglages.
-- Ali : décider de fusionner la PR #41 de Voxtrait (issues regroupées désormais : environ 10 issues au lieu de 52).
+- Ali : décider de fusionner la PR #41 de Voxtrait (issues regroupées désormais : 14 issues — 9 dépendances + 5 workflows — au lieu de 52 problèmes).
 - Première exécution de la tâche « Veille sécurité → règles Secu-Echo (mardi) » : 01/12/2026 à 13 h 54.
 - Ensuite : stories Could, tags de version (v1.x) pour faciliter les mises à jour.
 
