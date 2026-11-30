@@ -27,6 +27,21 @@ inputs:
       (exécute les plugins déclarés par le projet). Sinon, lecture simple des pom.xml.
     required: false
     default: 'true'
+  admin-token:
+    description: >-
+      Jeton personnel optionnel (secret du dépôt). Lecture complète des réglages du dépôt
+      (protection de branche, Dependabot, secret scanning) et PR de correction des workflows
+      (droit « workflow »). Sans lui, ces contrôles sont partiels.
+    required: false
+    default: ''
+  check-settings:
+    description: Contrôler les réglages du dépôt (true/false).
+    required: false
+    default: 'true'
+  fix-prs:
+    description: Ouvrir des PR de correction automatique lors d'un push sur la branche par défaut (true/false).
+    required: false
+    default: 'true'
 outputs:
   grade:
     description: Note de sécurité de A à F.

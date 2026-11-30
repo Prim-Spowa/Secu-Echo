@@ -12,7 +12,9 @@ import path from 'node:path';
 import { analyze } from './analyze.js';
 import { isAtLeast, SEVERITIES, type Severity } from './findings.js';
 import { resolveHistoryRange, saveHistoryState } from './github/history-cache.js';
+import { octokitFixApi, openFixPullRequests } from './github/fixes.js';
 import { octokitIssuesApi, syncIssues, type OctokitLike } from './github/issues.js';
+import { octokitSettingsApi, scanSettings } from './scanners/settings.js';
 import { defaultMavenRunner } from './scanners/dependencies/maven.js';
 import { buildReport, renderJson, renderMarkdown } from './report/markdown.js';
 
@@ -34,6 +36,14 @@ export function parseFailOn(value: string): Severity {
 export function shouldCreateIssues(eventName: string, ref: string, defaultBranch: string | undefined, enabled: boolean): boolean {
   return enabled && eventName === 'push' && !!defaultBranch && ref === `refs/heads/${defaultBranch}`;
 }
+
+/** Entrée booléenne tolérante (absente = valeur par défaut). */
+function boolInput(name: string, def: boolean): boolean {
+  const v = core.getInput(name).trim().toLowerCase();
+  return v === '' ? def : v !== 'false';
+}
+
+type Requester = (route: string, params?: Record<string, unknown>) => Promise<{ status: number; data: unknown }>;
 
 export async function run(): Promise<void> {
   try {
@@ -67,6 +77,27 @@ export async function run(): Promise<void> {
     }
 
     const runUrl = `${context.serverUrl}/${repository}/actions/runs/${context.runId}`;
+    const defaultBranch = (context.payload.repository as { default_branch?: string } | undefined)?.default_branch;
+    const adminToken = core.getInput('admin-token');
+    if (adminToken) core.setSecret(adminToken);
+    const apiToken = adminToken || core.getInput('token');
+
+    // Réglages du dépôt (lecture seule)
+    if (boolInput('check-settings', true) && defaultBranch && apiToken) {
+      try {
+        const request = github.getOctokit(apiToken).request as unknown as Requester;
+        const settings = await scanSettings(
+          octokitSettingsApi(request as never, context.repo.owner, context.repo.repo),
+          repository,
+          defaultBranch,
+          !!adminToken,
+        );
+        result.active.push(...settings.findings);
+        result.partialChecks.push(...settings.partialChecks);
+      } catch (e) {
+        result.partialChecks.push({ check: 'Réglages du dépôt', family: 'settings', reason: `lecture impossible (${(e as Error).message}).` });
+      }
+    }
     const report = buildReport({
       repository,
       commit: context.sha,
@@ -98,7 +129,6 @@ export async function run(): Promise<void> {
       core.warning(`Rapport non téléversé : ${(e as Error).message}`);
     }
 
-    const defaultBranch = (context.payload.repository as { default_branch?: string } | undefined)?.default_branch;
     const issuesEnabled = (core.getInput('create-issues') || 'true').trim().toLowerCase() !== 'false';
     if (shouldCreateIssues(context.eventName, context.ref, defaultBranch, issuesEnabled)) {
       try {
@@ -113,6 +143,32 @@ export async function run(): Promise<void> {
         );
       } catch (e) {
         core.warning(`Issues non créées (vérifiez « permissions: issues: write ») : ${(e as Error).message}`);
+      }
+    }
+
+    // PR de correction : uniquement sur un push vers la branche par défaut, avec admin-token
+    // (une PR ouverte avec le GITHUB_TOKEN ne déclencherait pas la CI, et il ne peut pas modifier les workflows).
+    if (defaultBranch && shouldCreateIssues(context.eventName, context.ref, defaultBranch, boolInput('fix-prs', true)) && report.findings.length > 0) {
+      const lines = ['', '### Corrections automatiques'];
+      if (!adminToken) {
+        lines.push('- ⏭️ Fournissez un jeton via l’entrée « admin-token » pour recevoir des PR de correction (workflows, dépendances).');
+      } else {
+        try {
+          const request = github.getOctokit(adminToken).request as unknown as Requester;
+          const fixes = await openFixPullRequests(octokitFixApi(request as never, context.repo.owner, context.repo.repo, defaultBranch), {
+            root,
+            findings: report.findings,
+            canEditWorkflows: true,
+            runUrl,
+          });
+          lines.push(...fixes.opened.map((u) => `- ✅ PR ouverte : ${u}`), ...fixes.skipped.map((m) => `- ⏭️ ${m}`));
+        } catch (e) {
+          lines.push(`- ⚠️ PR de correction non ouvertes : ${(e as Error).message}`);
+        }
+      }
+      if (lines.length > 2) {
+        await core.summary.addRaw(lines.join('\n')).write();
+        core.info(lines.join('\n'));
       }
     }
 

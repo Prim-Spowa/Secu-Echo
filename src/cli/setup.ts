@@ -33,6 +33,10 @@ jobs:
         with:
           fetch-depth: 0 # nécessaire pour analyser l'historique git
       - uses: ${ACTION_REPO.owner}/${ACTION_REPO.repo}@${actionSha} # ${actionRef}
+        with:
+          # Optionnel : jeton personnel (droits repo + workflow) pour le contrôle complet
+          # des réglages et les PR de correction. Créez le secret SECU_ECHO_TOKEN pour l'activer.
+          admin-token: \${{ secrets.SECU_ECHO_TOKEN }}
 `;
 }
 

@@ -25,7 +25,7 @@ vi.mock('@actions/core', () => ({
   startGroup: () => {},
   endGroup: () => {},
   warning: () => {},
-  summary: { addRaw: (md: string) => ({ write: async () => void (state.summary = md) }) },
+  summary: { addRaw: (md: string) => ({ write: async () => void (state.summary += md) }) },
 }));
 vi.mock('@actions/cache', () => ({ restoreCache: async () => undefined, saveCache: async () => 1 }));
 vi.mock('@actions/artifact', () => ({
@@ -40,6 +40,14 @@ vi.mock('@actions/github', () => ({
     return state.context;
   },
   getOctokit: () => ({
+    request: async (route: string) => {
+      if (route.includes('/rules/branches/')) return { status: 200, data: [] };
+      if (route.includes('/protection')) throw Object.assign(new Error('Not Found'), { status: 404 });
+      if (route.includes('/vulnerability-alerts')) return { status: 204, data: undefined };
+      if (route === 'GET /repos/{owner}/{repo}') return { status: 200, data: {} };
+      if (route.startsWith('GET /repos/{owner}/{repo}/pulls')) return { status: 200, data: [] };
+      throw Object.assign(new Error(`non simulé : ${route}`), { status: 500 });
+    },
     rest: {
       issues: {
         getLabel: async () => ({}),
@@ -105,6 +113,18 @@ describe('run()', () => {
     expect(state.outputs.grade).toBe('B');
     expect(state.failed).toEqual([]);
     expect(state.issuesCreated).toBe(0);
+  });
+
+  it('avec admin-token : réglages contrôlés (branche non protégée) et jeton masqué', async () => {
+    const repo = await setupRepo(false);
+    configure(repo, 'pull_request', 'refs/pull/1/merge');
+    state.inputs['admin-token'] = 'jeton-admin';
+    await run();
+    expect(state.secrets).toContain('jeton-admin');
+    expect(state.summary).toContain('SE-SET-BRANCH-PROTECTION');
+    expect(state.summary).toContain('secret scanning, push protection');
+    expect(state.outputs.grade).toBe('C');
+    expect(state.summary).not.toContain('Corrections automatiques'); // pas sur une PR
   });
 
   it('respecte fail-on et signale une entrée invalide', async () => {
