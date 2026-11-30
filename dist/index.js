@@ -4107,17 +4107,17 @@ var require_util2 = __commonJS({
       if (!redirectStatusSet.has(response.status)) {
         return null;
       }
-      let location2 = response.headersList.get("location", true);
-      if (location2 !== null && isValidHeaderValue(location2)) {
-        if (!isValidEncodedURL(location2)) {
-          location2 = normalizeBinaryStringToUtf8(location2);
+      let location3 = response.headersList.get("location", true);
+      if (location3 !== null && isValidHeaderValue(location3)) {
+        if (!isValidEncodedURL(location3)) {
+          location3 = normalizeBinaryStringToUtf8(location3);
         }
-        location2 = new URL(location2, responseURL(response));
+        location3 = new URL(location3, responseURL(response));
       }
-      if (location2 && !location2.hash) {
-        location2.hash = requestFragment;
+      if (location3 && !location3.hash) {
+        location3.hash = requestFragment;
       }
-      return location2;
+      return location3;
     }
     function isValidEncodedURL(url4) {
       for (let i = 0; i < url4.length; ++i) {
@@ -14465,14 +14465,14 @@ var require_fetch = __commonJS({
               if (status2 < 200) {
                 return;
               }
-              let location2 = "";
+              let location3 = "";
               const headersList = new HeadersList();
               for (let i = 0; i < rawHeaders.length; i += 2) {
                 headersList.append(bufferToLowerCasedHeaderName(rawHeaders[i]), rawHeaders[i + 1].toString("latin1"), true);
               }
-              location2 = headersList.get("location", true);
+              location3 = headersList.get("location", true);
               const decoders = [];
-              const willFollow = location2 && request2.redirect === "follow" && redirectStatusSet.has(status2);
+              const willFollow = location3 && request2.redirect === "follow" && redirectStatusSet.has(status2);
               if (request2.method !== "HEAD" && request2.method !== "CONNECT" && !nullBodyStatus.includes(status2) && !willFollow) {
                 const contentEncoding = headersList.get("content-encoding", true);
                 const codings = contentEncoding ? contentEncoding.toLowerCase().split(",") : [];
@@ -64838,14 +64838,14 @@ var require_parse3 = __commonJS({
       };
       if (opts.fastpaths !== false && !/(^[*!]|[/()[\]{}"])/.test(input2)) {
         let backslashes = false;
-        let output2 = input2.replace(REGEX_SPECIAL_CHARS_BACKREF, (m, esc2, chars, first, rest, index) => {
+        let output2 = input2.replace(REGEX_SPECIAL_CHARS_BACKREF, (m, esc3, chars, first, rest, index) => {
           if (first === "\\") {
             backslashes = true;
             return m;
           }
           if (first === "?") {
-            if (esc2) {
-              return esc2 + first + (rest ? QMARK.repeat(rest.length) : "");
+            if (esc3) {
+              return esc3 + first + (rest ? QMARK.repeat(rest.length) : "");
             }
             if (index === 0) {
               return qmarkNoDot + (rest ? QMARK.repeat(rest.length) : "");
@@ -64856,12 +64856,12 @@ var require_parse3 = __commonJS({
             return DOT_LITERAL.repeat(chars.length);
           }
           if (first === "*") {
-            if (esc2) {
-              return esc2 + first + (rest ? star3 : "");
+            if (esc3) {
+              return esc3 + first + (rest ? star3 : "");
             }
             return star3;
           }
-          return esc2 ? m : `\\${m}`;
+          return esc3 ? m : `\\${m}`;
         });
         if (backslashes === true) {
           if (opts.unescape === true) {
@@ -118181,14 +118181,14 @@ function downloadArtifactPublic(artifactId, repositoryOwner, repositoryName, tok
     if (status2 !== 302) {
       throw new Error(`Unable to download artifact. Unexpected status: ${status2}`);
     }
-    const { location: location2 } = headers;
-    if (!location2) {
+    const { location: location3 } = headers;
+    if (!location3) {
       throw new Error(`Unable to redirect to artifact download url`);
     }
-    info(`Redirecting to blob download url: ${scrubQueryParameters(location2)}`);
+    info(`Redirecting to blob download url: ${scrubQueryParameters(location3)}`);
     try {
       info(`Starting download of artifact to: ${downloadPath}`);
-      const extractResponse = yield streamExtract(location2, downloadPath, options === null || options === void 0 ? void 0 : options.skipDecompress);
+      const extractResponse = yield streamExtract(location3, downloadPath, options === null || options === void 0 ? void 0 : options.skipDecompress);
       info(`Artifact download completed successfully.`);
       if (options === null || options === void 0 ? void 0 : options.expectedHash) {
         if ((options === null || options === void 0 ? void 0 : options.expectedHash) !== extractResponse.sha256Digest) {
@@ -165301,11 +165301,11 @@ ${fingerprintComment(unit.fingerprint, unit.family)}`;
     ].join("\n");
     return { title: `Secu-Echo : d\xE9pendance vuln\xE9rable ${pkg.name}@${pkg.version}`, body: body4 + footer };
   }
-  const location2 = first.line ? `${first.file}:${first.line}` : first.file;
+  const location3 = first.line ? `${first.file}:${first.line}` : first.file;
   const body3 = [
     `**Gravit\xE9 :** ${SEVERITY_LABELS[first.severity]}`,
     `**R\xE8gle :** \`${first.ruleId}\``,
-    `**Emplacement :** \`${location2}\``,
+    `**Emplacement :** \`${location3}\``,
     ...first.detail ? [`**D\xE9tail :** ${first.detail}`] : [],
     "",
     `### Recommandation`,
@@ -165392,6 +165392,7 @@ function octokitIssuesApi(octokit, owner, repo) {
 // src/github/fixes.ts
 var execFileAsync5 = promisify7(execFile5);
 var WORKFLOW_FIX_BRANCH = "secu-echo/fix-workflows";
+var GITIGNORE_FIX_BRANCH = "secu-echo/fix-gitignore";
 var MAX_DEPENDENCY_PRS = 5;
 function parseUses(uses) {
   const m = /^([\w.-]+)\/([\w.-]+)((?:\/[^@\s]*)?)@([^\s#]+)$/.exec(uses.trim());
@@ -165518,6 +165519,29 @@ async function dependencyChanges(root, plan, npm = defaultNpmRunner) {
     if (before.lock) await writeFile3(path21.join(root, lockPath), before.lock);
   }
 }
+async function isGitIgnored(root, file2) {
+  try {
+    await execFileAsync5("git", ["check-ignore", "-q", "--no-index", file2], { cwd: root });
+    return true;
+  } catch {
+    return false;
+  }
+}
+async function planGitignoreFix(root, findings, ignoredCheck = (f) => isGitIgnored(root, f)) {
+  const files = [...new Set(findings.filter((f) => f.ruleId === "SE-SECRET-ENV-FILE" && !f.commit).map((f) => f.file))].sort();
+  const missing = [];
+  for (const file2 of files) if (!await ignoredCheck(file2)) missing.push(file2);
+  if (missing.length === 0) return { files: [] };
+  const current = await readFile6(path21.join(root, ".gitignore"), "utf8").catch(() => "");
+  const lines = ["# Fichiers sensibles signal\xE9s par Secu-Echo", ...missing.map((f) => `/${f}`)];
+  const prefix3 = current === "" ? "" : current.endsWith("\n") ? `${current}
+` : `${current}
+
+`;
+  const content = `${prefix3}${lines.join("\n")}
+`;
+  return { change: { path: ".gitignore", content }, files: missing };
+}
 var FOOTER = (runUrl) => `
 
 ---
@@ -165551,6 +165575,24 @@ async function openFixPullRequests(api, opts) {
           await api.createFixPullRequest(WORKFLOW_FIX_BRANCH, changes, "Secu-Echo : s\xE9curisation des workflows", body3 + FOOTER(opts.runUrl), "ci: s\xE9curise les workflows (Secu-Echo)")
         );
       }
+    }
+  }
+  const gitignore = await planGitignoreFix(opts.root, opts.findings, opts.isIgnored);
+  if (gitignore.change) {
+    if (await api.openPullRequestExists(GITIGNORE_FIX_BRANCH)) {
+      result.skipped.push(`.gitignore : PR ${GITIGNORE_FIX_BRANCH} d\xE9j\xE0 ouverte`);
+    } else {
+      const body3 = [
+        `Ajoute au \`.gitignore\` les fichiers sensibles actuellement versionn\xE9s : ${gitignore.files.map((f) => `\`${f}\``).join(", ")}.`,
+        "",
+        "\u26A0\uFE0F **Cette PR ne suffit pas** : le `.gitignore` emp\xEAche seulement de les commiter \xE0 nouveau.",
+        "1. Retirez-les du d\xE9p\xF4t sans les supprimer de votre disque : `git rm --cached " + gitignore.files.join(" ") + "`.",
+        "2. **R\xE9voquez** les secrets qu\u2019ils contiennent : ils restent lisibles dans l\u2019historique git.",
+        "3. Fournissez plut\xF4t un fichier `.env.example` sans valeurs."
+      ].join("\n");
+      result.opened.push(
+        await api.createFixPullRequest(GITIGNORE_FIX_BRANCH, [gitignore.change], "Secu-Echo : ignorer les fichiers sensibles", body3 + FOOTER(opts.runUrl), "chore: ignore les fichiers sensibles (Secu-Echo)")
+      );
     }
   }
   let count = 0;
@@ -165746,6 +165788,82 @@ function octokitSettingsApi(request2, owner, repo) {
   };
 }
 
+// src/report/html.ts
+function esc2(text) {
+  return text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+}
+var GRADE_COLOR = { A: "#1a7f37", B: "#4c9a2a", C: "#bf8700", D: "#d4630b", F: "#cf222e" };
+var SEVERITY_COLOR = { critique: "#cf222e", eleve: "#d4630b", moyen: "#bf8700", faible: "#6e7781" };
+function location(f) {
+  const loc = f.line ? `${f.file}:${f.line}` : f.file;
+  return `<code>${esc2(loc)}</code>${f.commit ? ` <span class="muted">commit <code>${esc2(f.commit.slice(0, 7))}</code></span>` : ""}`;
+}
+function findingRow(f) {
+  const title = f.detail ? `${f.title} \u2014 ${f.detail}` : f.title;
+  return `<tr>
+  <td><span class="badge" style="background:${SEVERITY_COLOR[f.severity]}">${esc2(SEVERITY_LABELS[f.severity])}</span></td>
+  <td>${esc2(FAMILY_LABELS[f.family])}</td>
+  <td>${esc2(title)}<div class="muted"><code>${esc2(f.ruleId)}</code></div></td>
+  <td>${location(f)}</td>
+  <td>${esc2(f.recommendation)}</td>
+</tr>`;
+}
+function renderHtml(r) {
+  const counts = SEVERITIES.map(
+    (s) => `<div class="count"><span class="dot" style="background:${SEVERITY_COLOR[s]}"></span>${esc2(SEVERITY_LABELS[s])}<strong>${r.counts[s]}</strong></div>`
+  ).join("");
+  const partial2 = r.partialChecks.length ? `<section><h2>Contr\xF4les partiels</h2><ul>${r.partialChecks.map((p) => `<li><strong>${esc2(p.check)}</strong> : ${esc2(p.reason)}</li>`).join("")}</ul></section>` : "";
+  const configError = r.configError ? `<p class="warn">\u26A0\uFE0F ${esc2(r.configError)} \u2014 la configuration par d\xE9faut a \xE9t\xE9 utilis\xE9e.</p>` : "";
+  const findings = r.findings.length ? `<table><thead><tr><th>Gravit\xE9</th><th>Famille</th><th>Probl\xE8me</th><th>Emplacement</th><th>Recommandation</th></tr></thead><tbody>${r.findings.map(findingRow).join("")}</tbody></table>` : '<p class="ok">\u2705 Aucun probl\xE8me d\xE9tect\xE9.</p>';
+  const ignored = r.ignored.length ? `<details><summary>Probl\xE8mes ignor\xE9s par la configuration (${r.ignored.length})</summary><table><thead><tr><th>R\xE8gle</th><th>Emplacement</th><th>Justification</th></tr></thead><tbody>${r.ignored.map(({ finding, reason }) => `<tr><td><code>${esc2(finding.ruleId)}</code></td><td>${location(finding)}</td><td>${esc2(reason)}</td></tr>`).join("")}</tbody></table></details>` : "";
+  const run2 = r.runUrl ? ` \xB7 <a href="${esc2(r.runUrl)}">ex\xE9cution GitHub Actions</a>` : "";
+  return `<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Secu-Echo \u2014 ${esc2(r.repository)} \u2014 note ${r.grade}</title>
+<style>
+  body{font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;margin:0;color:#1f2328;background:#f6f8fa}
+  main{max-width:1100px;margin:0 auto;padding:32px 20px}
+  header{display:flex;gap:24px;align-items:center;flex-wrap:wrap;background:#fff;border:1px solid #d0d7de;border-radius:12px;padding:20px 24px}
+  .grade{font-size:56px;font-weight:700;color:#fff;width:96px;height:96px;border-radius:16px;display:grid;place-items:center}
+  h1{margin:0 0 4px;font-size:22px} h2{font-size:17px;margin:28px 0 10px}
+  .counts{display:flex;gap:16px;flex-wrap:wrap;margin-top:10px}
+  .count{display:flex;align-items:center;gap:6px} .count strong{margin-left:2px}
+  .dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+  table{width:100%;border-collapse:collapse;background:#fff;border:1px solid #d0d7de;border-radius:8px;overflow:hidden;margin-top:8px}
+  th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid #d8dee4;font-size:14px}
+  th{background:#f6f8fa;font-weight:600}
+  .badge{color:#fff;border-radius:999px;padding:2px 8px;font-size:12px;font-weight:600;white-space:nowrap}
+  .muted{color:#656d76;font-size:12px} code{font:12px ui-monospace,SFMono-Regular,Menlo,monospace;background:#eff1f3;padding:1px 4px;border-radius:4px}
+  .warn{background:#fff8c5;border:1px solid #d4a72c;border-radius:8px;padding:10px 14px} .ok{font-size:16px}
+  details{margin-top:24px} summary{cursor:pointer;font-weight:600}
+  footer{margin-top:32px;color:#656d76;font-size:12px}
+  @media print{body{background:#fff}header,table{border-color:#999}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="grade" style="background:${GRADE_COLOR[r.grade]}" aria-label="Note ${r.grade}">${r.grade}</div>
+  <div>
+    <h1>Secu-Echo \u2014 ${esc2(r.repository)}</h1>
+    <div class="muted">Commit <code>${esc2(r.commit.slice(0, 7))}</code> \xB7 ${esc2(new Date(r.generatedAt).toLocaleString("fr-FR", { timeZone: "Europe/Paris" }))}${run2}</div>
+    <div class="counts">${counts}</div>
+  </div>
+</header>
+${configError}
+${partial2}
+<section><h2>Probl\xE8mes d\xE9tect\xE9s (${r.findings.length})</h2>${findings}</section>
+${ignored}
+<footer>Rapport g\xE9n\xE9r\xE9 par Secu-Echo. Les valeurs des secrets ne sont jamais affich\xE9es.</footer>
+</main>
+</body>
+</html>
+`;
+}
+
 // src/report/grade.ts
 function countBySeverity(findings) {
   const counts = Object.fromEntries(SEVERITIES.map((s) => [s, 0]));
@@ -165777,7 +165895,7 @@ var SEVERITY_EMOJI = { critique: "\u{1F534}", eleve: "\u{1F7E0}", moyen: "\u{1F7
 function cell(text) {
   return text.replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
 }
-function location(f) {
+function location2(f) {
   const loc = f.line ? `${f.file}:${f.line}` : f.file;
   return `\`${cell(loc)}\`${f.commit ? ` (commit \`${f.commit.slice(0, 7)}\`)` : ""}`;
 }
@@ -165811,7 +165929,7 @@ function renderMarkdown(r) {
     for (const f of r.findings) {
       const title = f.detail ? `${f.title} \u2014 ${f.detail}` : f.title;
       out.push(
-        `| ${SEVERITY_EMOJI[f.severity]} ${SEVERITY_LABELS[f.severity]} | ${FAMILY_LABELS[f.family]} | ${cell(title)} (\`${f.ruleId}\`) | ${location(f)} | ${cell(f.recommendation)} |`
+        `| ${SEVERITY_EMOJI[f.severity]} ${SEVERITY_LABELS[f.severity]} | ${FAMILY_LABELS[f.family]} | ${cell(title)} (\`${f.ruleId}\`) | ${location2(f)} | ${cell(f.recommendation)} |`
       );
     }
   }
@@ -165821,7 +165939,7 @@ function renderMarkdown(r) {
     out.push("");
     out.push("| R\xE8gle | Emplacement | Justification |");
     out.push("|---|---|---|");
-    for (const { finding, reason } of r.ignored) out.push(`| \`${finding.ruleId}\` | ${location(finding)} | ${cell(reason)} |`);
+    for (const { finding, reason } of r.ignored) out.push(`| \`${finding.ruleId}\` | ${location2(finding)} | ${cell(reason)} |`);
     out.push("");
     out.push("</details>");
     out.push("");
@@ -165909,10 +166027,11 @@ async function run() {
     await mkdir3(outDir, { recursive: true });
     await writeFile4(path22.join(outDir, "report.md"), markdown);
     await writeFile4(path22.join(outDir, "report.json"), renderJson(report));
+    await writeFile4(path22.join(outDir, "report.html"), renderHtml(report));
     try {
       await new DefaultArtifactClient().uploadArtifact(
         "secu-echo-report",
-        [path22.join(outDir, "report.md"), path22.join(outDir, "report.json")],
+        ["report.md", "report.json", "report.html"].map((f) => path22.join(outDir, f)),
         outDir
       );
     } catch (e) {

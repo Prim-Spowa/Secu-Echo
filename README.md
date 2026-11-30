@@ -65,7 +65,7 @@ Les dépôts archivés, les forks, les dépôts déjà équipés et ceux qui ont
 
 - **Résumé de l'exécution** (onglet *Actions*) : note, nombre de problèmes par gravité, tableau détaillé avec une recommandation pour chacun.
 - **Journal du job** : même rapport, dans le groupe repliable « Rapport Secu-Echo » (lisible avec `gh run view --log`).
-- **Artefact `secu-echo-report`** : `report.md` et `report.json`.
+- **Artefact `secu-echo-report`** : `report.md`, `report.json` et **`report.html`**, un rapport autonome lisible hors ligne, à partager ou imprimer.
 - **Issues** (label `secu-echo`) : uniquement lors d'un push sur la branche par défaut, jamais sur une PR.
   - Elles sont dédoublonnées d'une analyse à l'autre, avec 20 nouvelles issues au maximum par exécution.
   - Pour les dépendances, il y a **une issue par paquet** : elle liste toutes ses failles et donne la version qui les corrige toutes.
@@ -73,6 +73,7 @@ Les dépôts archivés, les forks, les dépôts déjà équipés et ceux qui ont
   - Deux exceptions : une issue de **secret** n'est jamais fermée automatiquement (il faut d'abord révoquer le secret), et rien n'est fermé pour un contrôle qui est resté partiel.
 - **PR de correction** (avec `admin-token`, push sur la branche par défaut) :
   - une PR `secu-echo/fix-workflows` qui épingle les actions par SHA et remplace les permissions trop larges ou absentes par `contents: read` ;
+  - une PR `secu-echo/fix-gitignore` qui ajoute au `.gitignore` les fichiers `.env` versionnés, avec un rappel : `git rm --cached` et révocation des secrets ;
   - une PR `secu-echo/fix-dep-<paquet>` par dépendance directe vulnérable, 5 au maximum par analyse.
 
   Elles ne sont jamais fusionnées automatiquement. Il n'y a jamais de PR pour un secret, qu'il faut révoquer, ni pour une dépendance transitive.
@@ -181,6 +182,10 @@ Le groupe nommé `secret` désigne la valeur à masquer. Le marqueur `«»` coup
 - **OSV.dev injoignable** : le contrôle des dépendances est marqué « partiel » et le reste de l'analyse continue.
 
 ---
+
+## Contribuer
+
+Vous voulez proposer une règle ou corriger un faux positif ? Suivez le [guide de contribution](CONTRIBUTING.md) : `npm run new-rule -- <famille> <nom>` crée le squelette, et la CI valide ou refuse la règle avec un message clair.
 
 ## Veille et nouvelles règles
 

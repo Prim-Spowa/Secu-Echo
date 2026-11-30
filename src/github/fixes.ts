@@ -16,6 +16,7 @@ import { toIssueUnits } from './issues.js';
 const execFileAsync = promisify(execFile);
 
 export const WORKFLOW_FIX_BRANCH = 'secu-echo/fix-workflows';
+export const GITIGNORE_FIX_BRANCH = 'secu-echo/fix-gitignore';
 export const MAX_DEPENDENCY_PRS = 5;
 
 export interface FileChange {
@@ -204,6 +205,38 @@ export async function dependencyChanges(root: string, plan: DependencyFixPlan, n
   }
 }
 
+// ───────────────────────────── .gitignore (US-24) ─────────────────────────────
+
+/** Le chemin est-il déjà ignoré par les règles .gitignore du dépôt ? */
+export async function isGitIgnored(root: string, file: string): Promise<boolean> {
+  try {
+    await execFileAsync('git', ['check-ignore', '-q', '--no-index', file], { cwd: root });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Ajoute au .gitignore racine les fichiers sensibles versionnés (règle SE-SECRET-ENV-FILE,
+ * fichiers encore présents dans l'arbre) qui n'y sont pas déjà.
+ */
+export async function planGitignoreFix(
+  root: string,
+  findings: Finding[],
+  ignoredCheck: (file: string) => Promise<boolean> = (f) => isGitIgnored(root, f),
+): Promise<{ change?: FileChange; files: string[] }> {
+  const files = [...new Set(findings.filter((f) => f.ruleId === 'SE-SECRET-ENV-FILE' && !f.commit).map((f) => f.file))].sort();
+  const missing: string[] = [];
+  for (const file of files) if (!(await ignoredCheck(file))) missing.push(file);
+  if (missing.length === 0) return { files: [] };
+  const current = await readFile(path.join(root, '.gitignore'), 'utf8').catch(() => '');
+  const lines = ['# Fichiers sensibles signalés par Secu-Echo', ...missing.map((f) => `/${f}`)];
+  const prefix = current === '' ? '' : current.endsWith('\n') ? `${current}\n` : `${current}\n\n`;
+  const content = `${prefix}${lines.join('\n')}\n`;
+  return { change: { path: '.gitignore', content }, files: missing };
+}
+
 // ───────────────────────────── Orchestration ─────────────────────────────
 
 export interface FixResult {
@@ -218,6 +251,8 @@ export interface FixOptions {
   canEditWorkflows: boolean;
   runUrl: string;
   npm?: NpmRunner;
+  /** Test « déjà ignoré par git » ; injectable pour les tests. */
+  isIgnored?: (file: string) => Promise<boolean>;
 }
 
 const FOOTER = (runUrl: string) =>
@@ -254,6 +289,26 @@ export async function openFixPullRequests(api: FixApi, opts: FixOptions): Promis
           await api.createFixPullRequest(WORKFLOW_FIX_BRANCH, changes, 'Secu-Echo : sécurisation des workflows', body + FOOTER(opts.runUrl), 'ci: sécurise les workflows (Secu-Echo)'),
         );
       }
+    }
+  }
+
+  // .gitignore
+  const gitignore = await planGitignoreFix(opts.root, opts.findings, opts.isIgnored);
+  if (gitignore.change) {
+    if (await api.openPullRequestExists(GITIGNORE_FIX_BRANCH)) {
+      result.skipped.push(`.gitignore : PR ${GITIGNORE_FIX_BRANCH} déjà ouverte`);
+    } else {
+      const body = [
+        `Ajoute au \`.gitignore\` les fichiers sensibles actuellement versionnés : ${gitignore.files.map((f) => `\`${f}\``).join(', ')}.`,
+        '',
+        '⚠️ **Cette PR ne suffit pas** : le `.gitignore` empêche seulement de les commiter à nouveau.',
+        '1. Retirez-les du dépôt sans les supprimer de votre disque : `git rm --cached ' + gitignore.files.join(' ') + '`.',
+        '2. **Révoquez** les secrets qu’ils contiennent : ils restent lisibles dans l’historique git.',
+        '3. Fournissez plutôt un fichier `.env.example` sans valeurs.',
+      ].join('\n');
+      result.opened.push(
+        await api.createFixPullRequest(GITIGNORE_FIX_BRANCH, [gitignore.change], 'Secu-Echo : ignorer les fichiers sensibles', body + FOOTER(opts.runUrl), 'chore: ignore les fichiers sensibles (Secu-Echo)'),
+      );
     }
   }
 

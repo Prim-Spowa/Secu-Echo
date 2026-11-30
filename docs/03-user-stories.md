@@ -1,7 +1,7 @@
 # 03 — User stories : Secu-Echo
 
 > Source : `docs/02-cahier-des-charges.md` (validé le 30/11/2026).
-> Statut : MVP livré le 30/11/2026 ; **lot 2 livré le 30/11/2026** (US-09, 10, 15, 20, 22, 23, 25, 26).
+> Statut : MVP livré le 30/11/2026 ; **lot 2 livré le 30/11/2026** (US-09, 10, 15, 20, 22, 23, 25, 26) ; **stories Could livrées le 30/11/2026** (US-24, 28, 29).
 
 **Rôles**
 - **Propriétaire** : la personne qui possède les dépôts contrôlés (Ali, ou tout utilisateur open source).
@@ -538,8 +538,8 @@ Dépendances : US-17.
 | US-23 | PR montée de version | Should | ✅ Lot 2 |
 | US-25 | Veille hebdo + PR de règles | Should | ✅ Lot 2 |
 | US-26 | Résumé dans le Dojo quotidien | Should | ✅ Lot 2 |
-| US-24 | PR `.gitignore` | Could | Plus tard |
-| US-28 | Guide de contribution | Could | Plus tard |
-| US-29 | Rapport HTML | Could | Plus tard |
+| US-24 | PR `.gitignore` | Could | ✅ Livré |
+| US-28 | Guide de contribution | Could | ✅ Livré |
+| US-29 | Rapport HTML | Could | ✅ Livré |
 
 > Note : il n'y a pas d'US-16. Le numéro a été retiré pendant le découpage.

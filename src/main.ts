@@ -16,6 +16,7 @@ import { octokitFixApi, openFixPullRequests } from './github/fixes.js';
 import { octokitIssuesApi, syncIssues, type OctokitLike } from './github/issues.js';
 import { octokitSettingsApi, scanSettings } from './scanners/settings.js';
 import { defaultMavenRunner } from './scanners/dependencies/maven.js';
+import { renderHtml } from './report/html.js';
 import { buildReport, renderJson, renderMarkdown } from './report/markdown.js';
 
 /** Convertit l'entrée `fail-on` (avec ou sans accents) en gravité. */
@@ -119,10 +120,11 @@ export async function run(): Promise<void> {
     await mkdir(outDir, { recursive: true });
     await writeFile(path.join(outDir, 'report.md'), markdown);
     await writeFile(path.join(outDir, 'report.json'), renderJson(report));
+    await writeFile(path.join(outDir, 'report.html'), renderHtml(report));
     try {
       await new DefaultArtifactClient().uploadArtifact(
         'secu-echo-report',
-        [path.join(outDir, 'report.md'), path.join(outDir, 'report.json')],
+        ['report.md', 'report.json', 'report.html'].map((f) => path.join(outDir, f)),
         outDir,
       );
     } catch (e) {

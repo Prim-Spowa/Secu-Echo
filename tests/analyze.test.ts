@@ -8,6 +8,7 @@ import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { analyze } from '../src/analyze.js';
 import { resolveHistoryRange, saveHistoryState, type CacheApi } from '../src/github/history-cache.js';
+import { renderHtml } from '../src/report/html.js';
 import { buildReport, renderJson, renderMarkdown } from '../src/report/markdown.js';
 import { FAKE, TempRepo } from './helpers.js';
 
@@ -48,7 +49,7 @@ describe('analyse complète', () => {
     const res = await analyze({ root: repo.dir, historyRange: 'all' });
     expect(res.secretValues).toEqual(new Set([FAKE.aws, FAKE.dbPassword]));
     const report = buildReport({ repository: 'o/r', commit: 'a'.repeat(40), findings: res.active, ignored: res.ignored, partialChecks: res.partialChecks });
-    const outputs = [renderMarkdown(report), renderJson(report), JSON.stringify(res.active), JSON.stringify(res.ignored)];
+    const outputs = [renderMarkdown(report), renderJson(report), renderHtml(report), JSON.stringify(res.active), JSON.stringify(res.ignored)];
     for (const out of outputs) {
       for (const secret of Object.values(FAKE)) expect(out).not.toContain(secret);
     }

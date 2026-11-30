@@ -1,6 +1,6 @@
 # Secu-Echo
 
-**Étape en cours :** 7 — **Livré** : MVP + lot 2 le 30/11/2026. Reste : stories « Could » (US-24 PR .gitignore, US-28 guide de contribution, US-29 rapport HTML).
+**Étape en cours :** 7 — **Livré, v1.0.0** : MVP, lot 2 et stories Could (US-24, US-28, US-29) le 30/11/2026. Toutes les user stories sont faites.
 
 ## Synthèse de départ (étape 0)
 
@@ -44,7 +44,7 @@
 - Ali : créer le secret `SECU_ECHO_TOKEN` (jeton personnel) sur les dépôts où il veut les PR de correction et le contrôle complet des réglages.
 - Ali : décider de fusionner la PR #41 de Voxtrait (issues regroupées désormais : 14 issues — 9 dépendances + 5 workflows — au lieu de 52 problèmes).
 - Première exécution de la tâche « Veille sécurité → règles Secu-Echo (mardi) » : 01/12/2026 à 13 h 54.
-- Ensuite : stories Could, tags de version (v1.x) pour faciliter les mises à jour.
+- Pistes : nouveaux langages SAST (Python, Go), nouveaux écosystèmes de dépendances (pip, Gradle), action publiée sur le GitHub Marketplace.
 
 ## Avancement du développement
 
@@ -91,3 +91,13 @@ Tests : 147, couverture 94 %. CI verte.
 | TS-20 Tâche planifiée du mardi 13 h 54 | ✅ créée (`trig_01P1FzwLidVQuXJFA7yF5eXU`), s'appuie sur la « Veille du mardi » de 7 h 17 |
 
 Tests : 174, couverture 93 %. Règles : 27.
+
+## Stories « Could » (30/11/2026)
+
+| Story | État |
+|---|---|
+| US-24 PR .gitignore | ✅ testé avec l'API simulée (jeton requis pour le réel) |
+| US-28 Guide de contribution | ✅ CONTRIBUTING.md, modèle de PR, `npm run new-rule` |
+| US-29 Rapport HTML | ✅ dans l'artefact, test anti-fuite et anti-injection |
+
+Version **v1.0.0** publiée (tag et release GitHub).

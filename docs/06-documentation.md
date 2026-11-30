@@ -1,6 +1,6 @@
 # 06 — Documentation : Secu-Echo (MVP)
 
-> Versions livrées : MVP et lot 2, le 30/11/2026, branche `main`. Le lot 2 est décrit dans la partie 3.
+> Versions livrées : MVP, lot 2 et stories « Could », le 30/11/2026, version **v1.0.0**. Le lot 2 est décrit dans la partie 3, les stories « Could » dans la partie 4.
 > Sources : `02-cahier-des-charges.md`, `03-user-stories.md`, `04-stories-techniques.md`, le code et la démonstration sur Voxtrait (PR #41).
 > Le [README](../README.md) contient l'installation pas à pas, la configuration et le format des règles. Ce document ne le répète pas : il le complète.
 
@@ -254,3 +254,16 @@ C'est voulu. Fermez-la vous-même : Secu-Echo ne peut pas savoir que la révocat
 - **Tâche planifiée du mardi :** elle ne modifie que `rules/` et dépend de `data/latest.json`, écrit le matin. Si la veille du matin échoue, elle n'invente rien et le notifie.
 
 **Non vérifié en réel :** les PR de correction et le contrôle complet des réglages, faute de jeton `SECU_ECHO_TOKEN` configuré. Ils sont couverts par 16 tests avec l'API simulée. La fermeture automatique et le regroupement des issues ont été vérifiés en réel sur Secu-Echo (issues n° 1 à 3 fermées, n° 4 à 6 créées).
+
+
+---
+
+# Partie 4 — Stories « Could » (30/11/2026)
+
+| Story | Ce qui est livré | Où |
+|---|---|---|
+| US-24 PR `.gitignore` | PR `secu-echo/fix-gitignore` qui ajoute au `.gitignore` racine les fichiers `.env` **encore versionnés** et **pas déjà ignorés** (vérifié avec `git check-ignore --no-index`). Le corps de la PR rappelle `git rm --cached` et la révocation. Il faut `admin-token`, comme pour les autres PR de correction. Un `.env` ignoré dans `.secu-echo.yml` (cas de `.env.test` sur Voxtrait) ne reçoit pas de PR. | `src/github/fixes.ts` (`planGitignoreFix`) |
+| US-28 Guide de contribution | `CONTRIBUTING.md`, modèle de PR, `npm run new-rule -- <famille> <nom>` (squelette dont les cas « À compléter » échouent volontairement), `npm run test:rules` | racine, `.github/`, `scripts/new-rule.mjs` |
+| US-29 Rapport HTML | `report.html` dans l'artefact : un seul fichier sans script ni ressource externe, imprimable, avec tout le contenu échappé (testé contre l'injection HTML) | `src/report/html.ts` |
+
+Le test anti-fuite couvre désormais aussi le rapport HTML.

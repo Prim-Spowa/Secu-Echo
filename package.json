@@ -17,7 +17,9 @@
     "coverage": "vitest run --coverage",
     "lint": "eslint src tests",
     "typecheck": "tsc --noEmit",
-    "setup": "node dist/cli.js setup"
+    "setup": "node dist/cli.js setup",
+    "new-rule": "node scripts/new-rule.mjs",
+    "test:rules": "vitest run tests/rules.test.ts"
   },
   "dependencies": {
     "@actions/artifact": "^6.3.1",
