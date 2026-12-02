@@ -6,6 +6,7 @@ import type { FileInput } from '../../rules/engine.js';
 import { extractMaven, type MavenRunner } from './maven.js';
 import { extractNpm, type DeclaredPackage } from './npm.js';
 import { fixedVersion, OsvClient, type OsvVulnerability, type PackageQuery } from './osv.js';
+import { endOfSupportFindings } from './support.js';
 import { vulnSeverity } from './severity.js';
 
 export interface DependencyScanOptions {
@@ -28,7 +29,36 @@ function displayId(v: OsvVulnerability): string {
   return cve && cve !== v.id ? `${v.id} (${cve})` : v.id;
 }
 
+/**
+ * Avis de paquet malveillant : identifiants `MAL-…` (OpenSSF) ou avis GitHub dont le titre
+ * annonce du code malveillant. OSV ne donne pas toujours de gravité pour ceux-là.
+ */
+export function isMalwareAdvisory(v: OsvVulnerability): boolean {
+  if (v.id.startsWith('MAL-')) return true;
+  if (v.database_specific && 'malicious-packages-origins' in v.database_specific) return true;
+  return /^(malware|malicious (code|package))\b/i.test(v.summary ?? '');
+}
+
+function malwareFinding(pkg: DeclaredPackage, ecosystem: Ecosystem, v: OsvVulnerability): Finding {
+  const ruleId = 'SE-DEP-MALWARE';
+  return {
+    ruleId,
+    family: 'dependency',
+    severity: 'critique',
+    title: `Paquet malveillant ${pkg.name}@${pkg.version}`,
+    file: pkg.file,
+    sensitive: true,
+    recommendation:
+      `Supprimez ${pkg.name} et régénérez le fichier de verrouillage. Si ce paquet a été installé sur un poste ou en CI, ` +
+      'considérez cette machine et ses secrets comme compromis : renouvelez les secrets et vidangez le cache CI.',
+    detail: [displayId(v), v.summary, 'aucune version corrigée : le paquet lui-même est piégé'].filter(Boolean).join(' — '),
+    fingerprint: fingerprint(ruleId, pkg.file, `${pkg.name}@${pkg.version}:${v.id}`),
+    package: { ecosystem, name: pkg.name, version: pkg.version, vulnId: v.id },
+  };
+}
+
 function toFinding(pkg: DeclaredPackage, ecosystem: Ecosystem, v: OsvVulnerability): Finding {
+  if (isMalwareAdvisory(v)) return malwareFinding(pkg, ecosystem, v);
   const query: PackageQuery = { name: pkg.name, ecosystem, version: pkg.version };
   const { severity, known } = vulnSeverity(v);
   const fixed = fixedVersion(v, query);
@@ -100,6 +130,7 @@ export async function scanDependencies(files: FileInput[], opts: DependencyScanO
         if (v) findings.push(toFinding(e.pkg, e.ecosystem, v));
       }
     });
+    findings.push(...endOfSupportFindings(maven.packages));
     return { findings, partialChecks, packagesChecked: entries.length };
   } catch (e) {
     partialChecks.push({ check: 'Dépendances', family: 'dependency', reason: `${(e as Error).message} — contrôle non effectué.` });

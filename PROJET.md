@@ -101,3 +101,12 @@ Tests : 174, couverture 93 %. Règles : 27.
 | US-29 Rapport HTML | ✅ dans l'artefact, test anti-fuite et anti-injection |
 
 Version 1.0.0 : la session ne peut ni pousser de tag ni créer de release. **À faire par Ali** : créer la release `v1.0.0` sur le commit `109047e` (notes dans CHANGELOG.md).
+
+## Release v1.0.0 et déploiement (01/12/2026)
+- Release `v1.0.0` publiée (commit `e6f4d69`). Secu-Echo est installé sur Voxtrait et sur les 9 autres dépôts d'Ali via des PR d'installation, toutes fusionnées. `SECU_ECHO_TOKEN` est en place dans chaque dépôt.
+
+## Évolution du 02/12/2026 — veille « Sécurité informatique »
+- Demande d'Ali : couvrir les risques de la section « Sécurité informatique » du Dojo quotidien (veille du 01/12).
+- Livré (non publié, voir CHANGELOG « Non publié ») : paquets malveillants, Spring Boot hors support, `npm install` en CI, JDK vulnérable, scripts externes sans SRI, images Docker anciennes et `latest`. Détail dans `docs/06-documentation.md`.
+- Hors périmètre : Cacti (logiciel de serveur). 217 tests, couverture ≈ 93 %.
+- **À faire par Ali** : créer une release (par exemple `v1.1.0`) pour que les 10 dépôts puissent épingler la nouvelle version. Les workflows installés pointent encore sur `v1.0.0`.

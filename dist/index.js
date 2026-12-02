@@ -164609,6 +164609,11 @@ function parsePom(xml, file2) {
   if (projectVersion) props.set("project.version", projectVersion);
   const resolve4 = (v) => v.replace(/\$\{([^}]+)\}/g, (all, k) => props.get(k) ?? all);
   const out = [];
+  const parent = /<parent>([\s\S]*?)<\/parent>/.exec(clean2)?.[1];
+  if (parent && tag(parent, "artifactId") === "spring-boot-starter-parent" && tag(parent, "groupId") === "org.springframework.boot") {
+    const pv = tag(parent, "version");
+    if (pv && /^\d/.test(pv)) out.push({ name: "org.springframework.boot:spring-boot-starter-parent", version: pv, file: file2 });
+  }
   for (const m of clean2.matchAll(/<dependency>([\s\S]*?)<\/dependency>/g)) {
     const block = m[1];
     const group = tag(block, "groupId");
@@ -164840,6 +164845,36 @@ function fixedVersion(v, pkg) {
   return fixes.filter((f) => compareVersions(f, pkg.version) > 0).sort(compareVersions)[0];
 }
 
+// src/scanners/dependencies/support.ts
+var SPRING_BOOT_ARTIFACTS = /* @__PURE__ */ new Set(["org.springframework.boot:spring-boot", "org.springframework.boot:spring-boot-starter-parent"]);
+var SPRING_BOOT_OSS_MIN_MAJOR = 4;
+function endOfSupportFindings(packages) {
+  const out = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const pkg of packages) {
+    if (!SPRING_BOOT_ARTIFACTS.has(pkg.name)) continue;
+    const major2 = Number.parseInt(pkg.version, 10);
+    if (!Number.isFinite(major2) || major2 >= SPRING_BOOT_OSS_MIN_MAJOR) continue;
+    const key = `${pkg.file}:${pkg.version}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const ruleId = "SE-DEP-MAVEN-SUPPORT-ENDED";
+    out.push({
+      ruleId,
+      family: "dependency",
+      severity: "moyen",
+      title: `Spring Boot ${pkg.version} hors support open source`,
+      file: pkg.file,
+      sensitive: false,
+      recommendation: `Migrez vers Spring Boot ${SPRING_BOOT_OSS_MIN_MAJOR}.0 ou plus r\xE9cent : les versions ant\xE9rieures ne re\xE7oivent plus de correctifs de s\xE9curit\xE9 gratuits, donc les prochaines failles resteront sans correctif.`,
+      detail: `Spring Boot ${pkg.version} : correctifs open source disponibles seulement \xE0 partir de la ligne ${SPRING_BOOT_OSS_MIN_MAJOR}.0`,
+      fingerprint: fingerprint(ruleId, pkg.file, `${pkg.name}@${pkg.version}`),
+      package: { ecosystem: "Maven", name: pkg.name, version: pkg.version, vulnId: "SUPPORT-ENDED" }
+    });
+  }
+  return out;
+}
+
 // src/scanners/dependencies/severity.ts
 var GHSA_SEVERITY = {
   CRITICAL: "critique",
@@ -164896,7 +164931,28 @@ function displayId(v) {
   const cve = v.aliases?.find((a) => a.startsWith("CVE-"));
   return cve && cve !== v.id ? `${v.id} (${cve})` : v.id;
 }
+function isMalwareAdvisory(v) {
+  if (v.id.startsWith("MAL-")) return true;
+  if (v.database_specific && "malicious-packages-origins" in v.database_specific) return true;
+  return /^(malware|malicious (code|package))\b/i.test(v.summary ?? "");
+}
+function malwareFinding(pkg, ecosystem, v) {
+  const ruleId = "SE-DEP-MALWARE";
+  return {
+    ruleId,
+    family: "dependency",
+    severity: "critique",
+    title: `Paquet malveillant ${pkg.name}@${pkg.version}`,
+    file: pkg.file,
+    sensitive: true,
+    recommendation: `Supprimez ${pkg.name} et r\xE9g\xE9n\xE9rez le fichier de verrouillage. Si ce paquet a \xE9t\xE9 install\xE9 sur un poste ou en CI, consid\xE9rez cette machine et ses secrets comme compromis : renouvelez les secrets et vidangez le cache CI.`,
+    detail: [displayId(v), v.summary, "aucune version corrig\xE9e : le paquet lui-m\xEAme est pi\xE9g\xE9"].filter(Boolean).join(" \u2014 "),
+    fingerprint: fingerprint(ruleId, pkg.file, `${pkg.name}@${pkg.version}:${v.id}`),
+    package: { ecosystem, name: pkg.name, version: pkg.version, vulnId: v.id }
+  };
+}
 function toFinding2(pkg, ecosystem, v) {
+  if (isMalwareAdvisory(v)) return malwareFinding(pkg, ecosystem, v);
   const query = { name: pkg.name, ecosystem, version: pkg.version };
   const { severity, known } = vulnSeverity(v);
   const fixed = fixedVersion(v, query);
@@ -164961,6 +165017,7 @@ async function scanDependencies(files, opts = {}) {
         if (v) findings.push(toFinding2(e.pkg, e.ecosystem, v));
       }
     });
+    findings.push(...endOfSupportFindings(maven.packages));
     return { findings, partialChecks, packagesChecked: entries.length };
   } catch (e) {
     partialChecks.push({ check: "D\xE9pendances", family: "dependency", reason: `${e.message} \u2014 contr\xF4le non effectu\xE9.` });

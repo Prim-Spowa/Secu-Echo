@@ -3,9 +3,10 @@
 **Secu-Echo** est une GitHub Action open source qui contrôle la sécurité d'un dépôt à chaque push et à chaque pull request. Elle vérifie :
 
 - 🔑 **les secrets** (clés API, jetons, mots de passe, clés privées, fichiers `.env`), dans le code actuel **et dans tout l'historique git** ;
-- 📦 **les dépendances** npm et Maven qui ont des failles connues (base publique [OSV.dev](https://osv.dev)) ;
+- 📦 **les dépendances** npm et Maven qui ont des failles connues (base publique [OSV.dev](https://osv.dev)), les **paquets malveillants** et les versions de Spring Boot qui ne reçoivent plus de correctifs open source ;
 - 🧪 **le code** TypeScript/JavaScript (Angular, Node) et Java (Spring Boot) : XSS, injections, TLS désactivé, hachage faible… ;
-- ⚙️ **les workflows GitHub Actions** : permissions trop larges, actions non épinglées par SHA, `pull_request_target` qui exécute le code d'une PR, injection de données non fiables dans un script ;
+- ⚙️ **les workflows GitHub Actions** : permissions trop larges, actions non épinglées par SHA, `pull_request_target` qui exécute le code d'une PR, injection de données non fiables dans un script, `npm install` au lieu de `npm ci`, JDK épinglé sur une version vulnérable ;
+- 🐳 **les Dockerfile et les pages web** : images de base anciennes (OpenSSL 1.1.1), tag `latest`, scripts externes sans contrôle d'intégrité (SRI) ;
 - 🛡️ **les réglages du dépôt** : protection de la branche principale, alertes Dependabot, secret scanning, push protection.
 
 Le dépôt reçoit une **note de A à F**. Le check **échoue en cas de problème critique**, ce qui bloque la fusion d'une PR si la branche est protégée. Des **issues** sont ouvertes pour chaque nouveau problème et **fermées automatiquement** quand il disparaît. Avec un jeton optionnel, Secu-Echo contrôle aussi les **réglages du dépôt** et ouvre des **PR de correction** (workflows, dépendances).
@@ -146,9 +147,10 @@ Les règles sont des fichiers YAML du dossier [`rules/`](rules/), un par règle,
 | Secrets | AWS, GitHub, Google API, Stripe, Slack, clé privée, JWT, URL de base de données avec mot de passe, mot de passe Spring en clair, affectation générique de secret, fichier `.env` versionné |
 | SAST TypeScript/JavaScript | `bypassSecurityTrust*`, `innerHTML` / `document.write`, `eval` / `new Function`, commande système concaténée, TLS désactivé, MD5/SHA-1 |
 | SAST Java | injection SQL, commande système concaténée, CSRF désactivé, certificats acceptés sans vérification, MD5/SHA-1 / `NoOpPasswordEncoder` |
-| Workflows | `permissions: write-all`, permissions absentes, action non épinglée par SHA, `pull_request_target` + checkout de la PR, injection d'expressions non fiables |
+| SAST Docker et web | image de base ancienne embarquant OpenSSL 1.1.1 (Debian ≤ bullseye, Ubuntu ≤ 20.04, Alpine ≤ 3.16, CentOS), tag `latest`, balise `<script>` externe sans `integrity` |
+| Workflows | `permissions: write-all`, permissions absentes, action non épinglée par SHA, `pull_request_target` + checkout de la PR, injection d'expressions non fiables, `npm install` (au lieu de `npm ci`), JDK épinglé sur une version touchée par Java4Shell |
 | Réglages | branche principale non protégée, alertes Dependabot, secret scanning, push protection désactivés |
-| Dépendances | failles connues OSV.dev (npm : `package-lock.json` ; Maven : `pom.xml`) |
+| Dépendances | failles connues OSV.dev (npm : `package-lock.json` ; Maven : `pom.xml`) ; **paquet malveillant** (avis `MAL-…` ou « Malware in … », toujours critique) ; **Spring Boot < 4.0**, hors support open source |
 
 Exemple de règle :
 

@@ -1,0 +1,24 @@
+id: SE-DOCKER-OLD-BASE-IMAGE
+family: sast
+severity: moyen
+title: Image de base ancienne embarquant OpenSSL 1.1.1 (fin de support)
+files: ['**/Dockerfile', '**/Dockerfile.*', '**/*.dockerfile', '**/Containerfile']
+detector:
+  type: regex
+  flags: i
+  pattern: '^\s*FROM\s+(?:--platform=\S+\s+)?(?:debian:(?:jessie|stretch|buster|bullseye)|ubuntu:(?:1[0-9]\.04|20\.04)|alpine:3\.(?:[0-9]|1[0-6])(?!\d)|centos:[0-9])'
+recommendation: >-
+  Ces systèmes embarquent OpenSSL 1.1.1, qui ne reçoit plus de correctifs (des failles de déni
+  de service viennent d'être corrigées dans les versions 3.x supportées). Reconstruisez l'image sur
+  une base récente (Debian bookworm ou plus récent, Ubuntu 22.04 ou plus récent, Alpine 3.17 ou plus récent)
+  et appliquez les mises à jour système à chaque build.
+tests:
+  positive:
+    - 'FROM debian:buster-slim'
+    - 'FROM --platform=linux/amd64 ubuntu:20.04 AS build'
+    - 'FROM alpine:3.16'
+  negative:
+    - 'FROM debian:bookworm-slim'
+    - 'FROM alpine:3.20'
+    - 'FROM alpine:3.17'
+    - 'FROM ubuntu:24.04'

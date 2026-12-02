@@ -1,0 +1,20 @@
+id: SE-WF-NPM-INSTALL
+family: workflow
+severity: moyen
+title: « npm install » dans un workflow (installation non reproductible)
+files: ['.github/workflows/*.yml', '.github/workflows/*.yaml']
+detector:
+  type: regex
+  pattern: '\bnpm\s+(?:install|i)\b(?!.*\s(?:-g|--global)\b)'
+recommendation: >-
+  « npm install » peut modifier le fichier de verrouillage et installer une version plus récente
+  qu'attendue, ce qui laisse passer un paquet piégé publié entre-temps. Utilisez « npm ci » :
+  il n'installe que ce que package-lock.json décrit. Si le build le permet, ajoutez --ignore-scripts.
+tests:
+  positive:
+    - '      - run: npm install'
+    - '        run: npm i --save-dev vitest'
+  negative:
+    - '      - run: npm ci'
+    - '      - run: npm install -g pnpm'
+    - '      - run: npm install --global typescript'

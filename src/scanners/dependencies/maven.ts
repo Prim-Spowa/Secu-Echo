@@ -68,6 +68,12 @@ export function parsePom(xml: string, file: string): DeclaredPackage[] {
   const resolve = (v: string) => v.replace(/\$\{([^}]+)\}/g, (all, k: string) => props.get(k) ?? all);
 
   const out: DeclaredPackage[] = [];
+  // Parent Spring Boot : porte la version de tout le framework
+  const parent = /<parent>([\s\S]*?)<\/parent>/.exec(clean)?.[1];
+  if (parent && tag(parent, 'artifactId') === 'spring-boot-starter-parent' && tag(parent, 'groupId') === 'org.springframework.boot') {
+    const pv = tag(parent, 'version');
+    if (pv && /^\d/.test(pv)) out.push({ name: 'org.springframework.boot:spring-boot-starter-parent', version: pv, file });
+  }
   for (const m of clean.matchAll(/<dependency>([\s\S]*?)<\/dependency>/g)) {
     const block = m[1]!;
     const group = tag(block, 'groupId');

@@ -128,8 +128,9 @@ describe('Maven', () => {
   </dependencies>
 </project>`;
 
-  it('lit un pom.xml (propriétés résolues, versions héritées ignorées)', () => {
+  it('lit un pom.xml (propriétés résolues, versions héritées ignorées, parent Spring Boot conservé)', () => {
     expect(parsePom(POM, 'pom.xml').map((p) => `${p.name}@${p.version}`)).toEqual([
+      'org.springframework.boot:spring-boot-starter-parent@3.2.0',
       'org.apache.logging.log4j:log4j-core@2.14.1',
       'com.acme:module-a@1.0.0',
     ]);
@@ -220,5 +221,71 @@ describe('scanDependencies', () => {
     const small = new OsvClient({ fetch: fetch as unknown as FetchFn, batchSize: 1 });
     expect(await small.queryBatch([{ name: 'a', ecosystem: 'npm', version: '1' }, { name: 'b', ecosystem: 'npm', version: '1' }])).toEqual([[], []]);
     expect(fetch).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('paquets malveillants (veille du 01/12/2026)', () => {
+  const MAL_NPM: OsvVulnerability = {
+    id: 'MAL-2026-1234',
+    summary: 'Malicious code in create-ai-agent-setup (npm)',
+    affected: [{ package: { name: 'create-ai-agent-setup', ecosystem: 'npm' } }],
+  };
+  const MAL_GHSA: OsvVulnerability = {
+    id: 'GHSA-g2r6-88f3-f5xq',
+    summary: 'Malware in ynastore-baileys',
+    database_specific: { severity: 'CRITICAL' },
+    affected: [{ package: { name: 'ynastore-baileys', ecosystem: 'npm' } }],
+  };
+  const lock = (name: string) => [{ path: 'package-lock.json', content: JSON.stringify({ packages: { [`node_modules/${name}`]: { version: '1.0.0' } } }) }];
+
+  it('classe un avis MAL- en critique même sans gravité renseignée, avec la consigne de compromission', async () => {
+    const { client } = fakeOsv({ 'npm:create-ai-agent-setup@1.0.0': [MAL_NPM] });
+    const res = await scanDependencies(lock('create-ai-agent-setup'), { osv: client });
+    expect(res.findings).toHaveLength(1);
+    const f = res.findings[0]!;
+    expect(f).toMatchObject({ ruleId: 'SE-DEP-MALWARE', severity: 'critique', sensitive: true, family: 'dependency' });
+    expect(f.recommendation).toContain('compromis');
+    expect(f.recommendation).toContain('renouvelez les secrets');
+    expect(f.package?.fixed).toBeUndefined();
+  });
+
+  it('reconnaît un avis GitHub « Malware in … »', async () => {
+    const { client } = fakeOsv({ 'npm:ynastore-baileys@1.0.0': [MAL_GHSA] });
+    const res = await scanDependencies(lock('ynastore-baileys'), { osv: client });
+    expect(res.findings[0]?.ruleId).toBe('SE-DEP-MALWARE');
+  });
+
+  it('ne confond pas une faille ordinaire avec un malware', async () => {
+    const { client } = fakeOsv({ 'npm:lodash@1.0.0': [LODASH_VULN] });
+    const res = await scanDependencies(lock('lodash'), { osv: client });
+    expect(res.findings[0]?.ruleId).toBe('SE-DEP-NPM-VULNERABLE');
+  });
+});
+
+describe('Spring Boot hors support open source', () => {
+  const pom = (version: string) => ({
+    path: 'pom.xml',
+    content: `<project><parent><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-parent</artifactId><version>${version}</version></parent></project>`,
+  });
+
+  it.each(['2.7.18', '3.2.0', '3.5.7'])('signale Spring Boot %s', async (version) => {
+    const { client } = fakeOsv({});
+    const res = await scanDependencies([pom(version)], { osv: client });
+    const f = res.findings.find((x) => x.ruleId === 'SE-DEP-MAVEN-SUPPORT-ENDED');
+    expect(f).toMatchObject({ severity: 'moyen', sensitive: false, file: 'pom.xml' });
+    expect(f?.title).toContain(version);
+    expect(f?.package?.fixed).toBeUndefined();
+  });
+
+  it.each(['4.0.0', '4.1.2'])('ne signale pas Spring Boot %s', async (version) => {
+    const { client } = fakeOsv({});
+    const res = await scanDependencies([pom(version)], { osv: client });
+    expect(res.findings.filter((x) => x.ruleId === 'SE-DEP-MAVEN-SUPPORT-ENDED')).toHaveLength(0);
+  });
+
+  it('ne produit qu’un résultat par fichier et version', async () => {
+    const { client } = fakeOsv({});
+    const res = await scanDependencies([pom('3.2.0')], { osv: client, mavenRunner: async () => 'org.springframework.boot:spring-boot:jar:3.2.0:compile\norg.springframework.boot:spring-boot:jar:3.2.0:compile\n' });
+    expect(res.findings.filter((x) => x.ruleId === 'SE-DEP-MAVEN-SUPPORT-ENDED')).toHaveLength(1);
   });
 });

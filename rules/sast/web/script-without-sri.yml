@@ -1,0 +1,25 @@
+id: SE-SAST-WEB-SCRIPT-NO-SRI
+family: sast
+severity: moyen
+title: Script externe chargé sans contrôle d'intégrité (SRI)
+files: ['**/*.html', '**/*.htm', '**/*.tsx', '**/*.jsx', '**/*.vue', '**/*.astro', '**/*.svelte', '**/*.ejs', '**/*.hbs', '**/*.njk', '**/*.php']
+excludeFiles: ['**/node_modules/**', '**/dist/**', '**/build/**', '**/test/**', '**/tests/**', '**/__tests__/**', '**/*.spec.*', '**/*.test.*']
+detector:
+  type: regex
+  flags: i
+  pattern: '<script\b(?![^>]*\bintegrity\s*=)[^>]*\bsrc\s*=\s*[''"]?https?://'
+  allowLine:
+    - 'src\s*=\s*[''"]?https?://(?:localhost|127\.0\.0\.1)'
+recommendation: >-
+  Un script tiers compromis s'exécute avec tous les droits de votre page (cas d'un script
+  d'expérimentation piégé servi à de nombreux sites). Ajoutez l'attribut integrity (hash SRI) et
+  crossorigin, ou hébergez le script vous-même. Si le fournisseur modifie son script sans prévenir,
+  l'intégrité le bloquera : limitez alors les sources autorisées avec une Content-Security-Policy.
+tests:
+  positive:
+    - '<script src="https://cdn.exemple.com/lib.js"></script>'
+    - '<script async src=''https://tiers.exemple.com/tag.js''></script>'
+  negative:
+    - '<script src="https://cdn.exemple.com/lib.js" integrity="sha384-abc" crossorigin="anonymous"></script>'
+    - '<script src="/assets/app.js"></script>'
+    - '<script src="http://localhost:3000/dev.js"></script>'

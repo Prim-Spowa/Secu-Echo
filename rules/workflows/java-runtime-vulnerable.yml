@@ -1,0 +1,24 @@
+id: SE-WF-JAVA-RUNTIME-VULNERABLE
+family: workflow
+severity: moyen
+title: JDK épinglé sur une version touchée par Java4Shell (CVE-2026-114938)
+files: ['.github/workflows/*.yml', '.github/workflows/*.yaml']
+detector:
+  type: regex
+  pattern: 'java-version:\s*[''"]?(?:17\.0\.(?:\d|1\d|20)|21\.0\.(?:\d|1[0-2])|25\.0\.[0-4]|27\.0\.0)(?!\d)'
+recommendation: >-
+  Cette version de JDK contient une faille d'exécution de code dans le décodeur Base64 (processeurs
+  x86-64 avec AVX-512 VBMI). Passez à 17.0.21.1, 21.0.13.1, 25.0.5.1 ou 27.0.1.1 (ou plus récent), ou ne fixez que
+  la version majeure (« 21 ») pour recevoir les correctifs. En attendant : option JVM -XX:-UseBASE64Intrinsics.
+  Pensez aussi aux JDK de vos images Docker et de vos serveurs, que cette règle ne voit pas.
+tests:
+  positive:
+    - '          java-version: 17.0.9'
+    - '          java-version: "21.0.12"'
+    - '          java-version: ''25.0.4'''
+    - '          java-version: 17.0.20'
+  negative:
+    - '          java-version: 21'
+    - '          java-version: "17.0.21.1"'
+    - '          java-version: 25.0.5.1'
+    - '          java-version: 27.0.1.1'

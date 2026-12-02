@@ -267,3 +267,22 @@ C'est voulu. Fermez-la vous-même : Secu-Echo ne peut pas savoir que la révocat
 | US-29 Rapport HTML | `report.html` dans l'artefact : un seul fichier sans script ni ressource externe, imprimable, avec tout le contenu échappé (testé contre l'injection HTML) | `src/report/html.ts` |
 
 Le test anti-fuite couvre désormais aussi le rapport HTML.
+
+
+## Évolution du 02/12/2026 — risques de la veille « Sécurité informatique »
+
+Source : section « Sécurité informatique » de la veille du 01/12/2026 (Dojo quotidien).
+
+| Risque de la veille | Réponse de Secu-Echo |
+|---|---|
+| Spring : 90 CVE corrigées dont 5 critiques (Boot, Security, Framework) | Déjà couvert par OSV pour Maven. Nouveau : Spring Boot < 4.0 signalé comme hors support open source (`SE-DEP-MAVEN-SUPPORT-ENDED`). |
+| Paquets npm piégés | `SE-DEP-MALWARE` : toujours critique, consigne de compromission et de renouvellement des secrets. Règle `SE-WF-NPM-INSTALL` : `npm ci` plutôt que `npm install`. |
+| Java4Shell (CVE-2026-114938) | `SE-WF-JAVA-RUNTIME-VULNERABLE` : JDK épinglé 17.0.0–17.0.20, 21.0.0–21.0.12, 25.0.0–25.0.4 ou 27.0.0 dans `setup-java`. |
+| Optimizely et scripts tiers compromis | `SE-SAST-WEB-SCRIPT-NO-SRI` : script externe sans `integrity`. |
+| OpenSSL (versions 1.1.1 à 4.1) | `SE-DOCKER-OLD-BASE-IMAGE` (OpenSSL 1.1.1 fin de support) et `SE-DOCKER-LATEST-TAG`. |
+| Cacti (injection SQL exploitée) | Hors périmètre : logiciel de supervision installé sur un serveur, pas du contenu de dépôt. |
+
+**Points de vigilance**
+- `SE-DEP-MALWARE` repose sur les avis d'OSV : un paquet piégé qui n'a pas encore d'avis n'est pas détecté.
+- Les règles de version (JDK, images de base, support de Spring Boot) vieillissent : la tâche hebdomadaire de veille doit les remettre à jour.
+- `SE-SAST-WEB-SCRIPT-NO-SRI` ne voit que les balises `<script>` écrites sur une seule ligne.
