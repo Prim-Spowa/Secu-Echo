@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/logo.svg" alt="Logo Secu-Echo" width="96" height="96">
+</p>
+
 # Secu-Echo
 
 **Secu-Echo** est une GitHub Action open source qui contrôle la sécurité d'un dépôt à chaque push et à chaque pull request. Elle vérifie :
